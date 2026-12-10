@@ -11,7 +11,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7 # v4 ne sait pas récupérer un dépôt SHA-256
       # jq et shellcheck sont préinstallés sur ubuntu-latest
       - name: Contrôles du dépôt (JSON, tailles, conventions, shellcheck, liens, secrets)
         run: CHECK_STRICT=1 make check
