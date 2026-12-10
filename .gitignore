@@ -1,0 +1,25 @@
+# --- Secrets et données personnelles : ne JAMAIS versionner ---------------------------------
+# Identifiants générés par preparer-atelier.sh (mots de passe temporaires)
+identifiants*.csv
+# Listes d'étudiants réelles (noms, prénoms) ; seul le modèle etudiants.exemple.csv est versionné
+etudiants*.csv
+!etudiants.exemple.csv
+.env
+.env.*
+*.pem
+*.key
+
+# --- Documents générés ------------------------------------------------------------------------
+*.pdf
+labs/*/enonce/enonce.docx
+
+# --- Temporaires ------------------------------------------------------------------------------
+*.tmp
+*.log
+*.swp
+*~
+.DS_Store
+tmp/
+
+# --- OTHER
+ignoreme

@@ -1,0 +1,99 @@
+# AWS-Formation-SandboxConfigs
+
+Configurations AWS pour donner des **ateliers pratiques** à des étudiants qui n'ont pas tous de compte AWS.
+Tous travaillent dans **un compte sandbox dédié**, membre d'une organisation AWS et rangé dans une OU `Enseignement`.
+Chaque étudiant a un utilisateur IAM `etuNN-<prénomnom>` et ne peut agir que dans son « espace » `etuNN-*`.
+
+Le dépôt contient les politiques d'organisation communes (SCP, tag policy) et, pour chaque atelier, tout ce qu'il faut pour le **reproduire** : politique étudiante, scripts de préparation et de nettoyage, énoncé étudiant. Il est conçu pour **ajouter d'autres ateliers** (S3, EC2, RDS…) à partir d'un gabarit.
+
+## Ateliers
+
+### Ateliers actuels
+
+| Atelier | Services | Guide enseignant | Énoncé étudiant |
+|---|---|---|---|
+| **IAM** | IAM, EC2 (`t3.micro`), S3, CloudShell | [`labs/iam/`](labs/iam/README.md) | [`enonce.md`](labs/iam/enonce/enonce.md) |
+
+### Ajouter un atelier
+
+Un nouvel atelier (S3, EC2, RDS…) part du gabarit [`labs/_template/`](labs/_template/README.md). Par exemple, pour S3 :
+
+```bash
+make new-lab DIR=s3 NAME=S3
+```
+
+La commande crée `labs/s3/`. Suis ensuite [`docs/ajouter-un-atelier.md`](docs/ajouter-un-atelier.md), puis ajoute l'atelier
+au tableau des ateliers actuels.
+
+## Comment les politiques s'empilent
+
+```mermaid
+flowchart TB
+    ROOT["<b>Root</b><br/>FullAWSAccess<br/>ManagedAccountSecurityControlPolicy (AWS)"]
+    OU["<b>OU Enseignement</b><br/>FullAWSAccess<br/>LimitRegions : Deny Régions, root, rôle d'accès"]
+    ACC["<b>Compte sandbox</b><br/>AllowGlobalServicesAndConsole : socle (Allow)<br/>+ SandboxServices : services des ateliers (Allow + Deny de coût)<br/>AtelierTags"]
+    ST["<b>Étudiant etuNN-prénomnom</b><br/>politique Atelier-Etudiant + même politique en limite<br/>balise atelier-ns=etuNN"]
+    ROOT --> OU --> ACC --> ST
+```
+
+- **Garde-fous par OU** (Régions, root) : en `Deny`, valables pour tous les comptes d'enseignement.
+- **Liste d'autorisations par compte** : **une seule SCP de services** pour tous les ateliers ; on n'y touche que pour un service nouveau.
+- **Isolation par étudiant** : espace `etuNN`, balise, limite des autorisations, `Deny` sur le compte du prof.
+
+Détails et règles d'évaluation : [`docs/architecture.md`](docs/architecture.md).
+
+## Démarrage rapide
+
+1. **Créer le compte sandbox**, les SCP et la tag policy, une fois : [`docs/sandbox-setup.md`](docs/sandbox-setup.md).
+2. **Préparer un atelier** : le guide de [`labs/iam/`](labs/iam/README.md) (`preparer-atelier.sh`, test avec un faux étudiant, distribution des identifiants). CloudShell indisponible ? Les scripts se lancent aussi en local avec l'AWS CLI : [`docs/execution-locale.md`](docs/execution-locale.md).
+3. **Après la séance** : `nettoyer-atelier.sh` (simulation, puis `--go`).
+
+## Arborescence
+
+```
+README.md                 cette page
+Makefile                  make check | test | new-lab | validate-aws | docx
+docs/
+  architecture.md         OU, SCP, RCP, tag policies, évaluation, isolation des étudiants
+  sandbox-setup.md        création du compte sandbox, root, budget, utilisateur prof
+  execution-locale.md     lancer les scripts en local avec l'AWS CLI (sans CloudShell)
+  ajouter-un-atelier.md   procédure et checklist pour un nouvel atelier
+organization/
+  scp/                    LimitRegions (OU) ; socle et SandboxServices (compte sandbox)
+  tag-policies/           AtelierTags (partagée par tous les ateliers)
+labs/
+  _template/              gabarit d'atelier (politique étudiante, scripts, énoncé)
+  _lib/                   scripts partagés : liste d'étudiants CSV, attribution des espaces etuNN
+  iam/                    atelier IAM : README, iam_policies/, scripts/, enonce/ (+ .docx), archive/
+tools/                    check.sh, test-scripts.sh, nouvel-atelier.sh, validate-aws.sh
+.github/workflows/        check.yml : make check et make test à chaque push
+```
+
+**Pourquoi cette organisation.** `organization/` contient ce qui est commun à tous les ateliers (garde-fous, socle, tag
+policy : une seule tag policy par clé de balise) ; `labs/<atelier>/` contient tout ce qui est propre à un atelier, de sorte
+qu'ajouter ou retirer un atelier ne touche qu'un dossier (et la SCP des services, seulement pour un service nouveau).
+
+## Contrôles automatiques
+
+```bash
+make check
+```
+
+Vérifie le JSON, la taille des SCP (< 5 120 caractères minifiés), des tag policies (< 10 000) et des politiques IAM gérées
+(< 6 144), les conventions (`Sid`, opérateurs `ArnLike`), `shellcheck`, les liens relatifs des fichiers Markdown et l'absence de
+secrets (identifiants CSV, ID de compte, clés d'accès). Prérequis : `jq` ; `shellcheck` recommandé. Les mêmes contrôles
+tournent sur GitHub Actions ([`check.yml`](.github/workflows/check.yml)). `make validate-aws` (optionnel) passe les
+politiques dans IAM Access Analyzer.
+
+```bash
+make test
+```
+
+Teste les scripts **sans compte AWS** (faux `aws`) : lecture de la liste CSV, attribution des espaces `etuNN`, `identifiants.csv`,
+scripts de l'atelier IAM et d'un atelier généré depuis le gabarit.
+
+## Confidentialité
+
+Le dépôt ne contient **aucun** identifiant de compte réel, e-mail, mot de passe ni clé : seulement des placeholders
+(`<ID-du-compte>`, `<ID-sandbox>`, `ACCOUNT_ID`, `PROF_USER`). Les fichiers générés (`identifiants*.csv`, listes d'étudiants
+`etudiants*.csv`, PDF) sont dans [`.gitignore`](.gitignore).
