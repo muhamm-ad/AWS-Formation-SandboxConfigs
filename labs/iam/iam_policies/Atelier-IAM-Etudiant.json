@@ -24,7 +24,7 @@
       "Sid": "IamDansMonEspace",
       "Effect": "Allow",
       "Action": [
-        "iam:DeleteUser", "iam:CreateLoginProfile", "iam:UpdateLoginProfile", "iam:DeleteLoginProfile", "iam:ChangePassword",
+        "iam:DeleteUser", "iam:CreateLoginProfile", "iam:UpdateLoginProfile", "iam:DeleteLoginProfile", "iam:ChangePassword", "iam:GetAccountPasswordPolicy",
         "iam:CreateGroup", "iam:DeleteGroup", "iam:AddUserToGroup", "iam:RemoveUserFromGroup",
         "iam:AttachGroupPolicy", "iam:DetachGroupPolicy", "iam:AttachUserPolicy", "iam:DetachUserPolicy",
         "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:DeleteRole",
