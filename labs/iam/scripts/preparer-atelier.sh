@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prépare le compte AWS du professeur pour l'atelier IAM partagé.
 # À lancer UNE fois, avec un profil administrateur (le tien), par ex. dans CloudShell, ou en local avec l'AWS CLI (docs/execution-locale.md).
-# Lit la politique étudiante dans ../iam_policies/Atelier-Etudiant.json (chemin relatif au script).
+# Lit la politique étudiante dans ../iam_policies/Atelier-IAM-Etudiant.json (chemin relatif au script).
 #
 #   PROF_USER=prof-<prénom> ./preparer-atelier.sh etudiants.csv
 #   PROF_USER=prof-<prénom> ./preparer-atelier.sh etudiants.csv --plan   # affiche le plan, ne crée rien
@@ -54,7 +54,7 @@ etu_sortie_initialiser "$OUT"
 # 1. Politique (sert à la fois de politique du groupe et de limite des autorisations)
 TMP_POLICY="$(mktemp)"
 sed -e "s/ACCOUNT_ID/${ACCOUNT_ID}/g" -e "s/PROF_USER/${PROF_USER}/g" \
-  "${DIR}/../iam_policies/Atelier-Etudiant.json" > "$TMP_POLICY"
+  "${DIR}/../iam_policies/Atelier-IAM-Etudiant.json" > "$TMP_POLICY"
 
 if aws iam get-policy --policy-arn "$POLICY_ARN" >/dev/null 2>&1; then
   echo "Politique ${POLICY_NAME} déjà présente : nouvelle version par défaut."
