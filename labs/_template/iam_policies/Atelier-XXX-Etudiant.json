@@ -1,0 +1,95 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LectureGenerale",
+      "Effect": "Allow",
+      "Action": [
+        "iam:Get*", "iam:List*", "iam:Simulate*",
+        "sts:GetCallerIdentity", "cloudshell:*",
+        "SERVICE:Describe*", "SERVICE:List*", "SERVICE:Get*"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ServiceXXXDansMonEspace",
+      "Effect": "Allow",
+      "Action": ["SERVICE:CreateRESOURCE", "SERVICE:DeleteRESOURCE", "SERVICE:UpdateRESOURCE"],
+      "Resource": "arn:aws:SERVICE:eu-west-3:ACCOUNT_ID:RESOURCE/${aws:PrincipalTag/atelier-ns}-*"
+    },
+    {
+      "Sid": "IamDansMonEspace",
+      "Effect": "Allow",
+      "Action": [
+        "iam:DeleteUser", "iam:CreateLoginProfile", "iam:UpdateLoginProfile", "iam:DeleteLoginProfile", "iam:ChangePassword",
+        "iam:CreateGroup", "iam:DeleteGroup", "iam:AddUserToGroup", "iam:RemoveUserFromGroup",
+        "iam:AttachGroupPolicy", "iam:DetachGroupPolicy", "iam:AttachUserPolicy", "iam:DetachUserPolicy",
+        "iam:AttachRolePolicy", "iam:DetachRolePolicy", "iam:DeleteRole",
+        "iam:CreatePolicy", "iam:CreatePolicyVersion", "iam:DeletePolicy", "iam:DeletePolicyVersion", "iam:SetDefaultPolicyVersion"
+      ],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:user/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:group/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:policy/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*"
+      ]
+    },
+    {
+      "Sid": "CreerAvecLimiteEtEtiquette",
+      "Effect": "Allow",
+      "Action": ["iam:CreateUser", "iam:CreateRole"],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:user/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-XXX-Etudiant",
+          "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}"
+        }
+      }
+    },
+    {
+      "Sid": "ReposerLaMemeLimite",
+      "Effect": "Allow",
+      "Action": ["iam:PutUserPermissionsBoundary", "iam:PutRolePermissionsBoundary"],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:user/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*"
+      ],
+      "Condition": {
+        "StringEquals": { "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-XXX-Etudiant" }
+      }
+    },
+    {
+      "Sid": "EtiquetteObligatoire",
+      "Effect": "Allow",
+      "Action": ["iam:TagUser", "iam:TagRole"],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:user/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*"
+      ],
+      "Condition": {
+        "StringEquals": { "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" },
+        "ForAllValues:StringEquals": { "aws:TagKeys": ["atelier-ns"] }
+      }
+    },
+    {
+      "Sid": "ProtegerLeProfEtLAtelier",
+      "Effect": "Deny",
+      "NotAction": ["iam:Get*", "iam:List*", "iam:Simulate*", "iam:GenerateServiceLastAccessedDetails"],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:user/PROF_USER",
+        "arn:aws:iam::ACCOUNT_ID:role/OrganizationAccountAccessRole",
+        "arn:aws:iam::ACCOUNT_ID:policy/Atelier-*",
+        "arn:aws:iam::ACCOUNT_ID:group/Atelier-*"
+      ]
+    },
+    {
+      "Sid": "NePasSupprimerSonPropreCompte",
+      "Effect": "Deny",
+      "Action": ["iam:DeleteUser", "iam:DeleteLoginProfile"],
+      "Resource": "arn:aws:iam::ACCOUNT_ID:user/${aws:username}"
+    }
+  ]
+}
