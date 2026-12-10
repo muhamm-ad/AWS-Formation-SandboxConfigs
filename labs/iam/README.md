@@ -11,7 +11,7 @@ Ce guide s'adresse à l'**enseignant**. L'énoncé distribué aux étudiants est
 | **Services AWS** | IAM (cœur de l'atelier), EC2 (une instance `t3.micro`), S3, CloudShell, Access Analyzer |
 | **Durée de l'énoncé** | 2 h 30 environ (parties A à I) + défis bonus |
 | **SCP** | pas de SCP propre : [`SandboxServices`](../../organization/scp/SandboxServices.json), commune à tous les ateliers |
-| **Politique étudiante** | [`iam_policies/Atelier-Etudiant.json`](iam_policies/Atelier-Etudiant.json) : sert aussi de limite des autorisations |
+| **Politique étudiante** | [`iam_policies/Atelier-IAM-Etudiant.json`](iam_policies/Atelier-IAM-Etudiant.json) : sert aussi de limite des autorisations |
 | **Scripts** | [`scripts/preparer-atelier.sh`](scripts/preparer-atelier.sh), [`scripts/nettoyer-atelier.sh`](scripts/nettoyer-atelier.sh) |
 | **Énoncé** | [`enonce/enonce.md`](enonce/enonce.md) (source de vérité) + [`.docx`](enonce/Atelier_IAM_compte_partage.docx) |
 
@@ -19,16 +19,16 @@ Ce guide s'adresse à l'**enseignant**. L'énoncé distribué aux étudiants est
 
 ```
 labs/iam/
-├── README.md                           ce guide
-├── iam_policies/Atelier-Etudiant.json  politique des étudiants (placeholders ACCOUNT_ID et PROF_USER)
+├── README.md                               ce guide
+├── iam_policies/Atelier-IAM-Etudiant.json  politique des étudiants (placeholders ACCOUNT_ID et PROF_USER)
 ├── scripts/
-│   ├── preparer-atelier.sh             prépare l'atelier dans le sandbox
-│   └── nettoyer-atelier.sh             supprime tout ce qui commence par etuNN-
+│   ├── preparer-atelier.sh                 prépare l'atelier dans le sandbox
+│   └── nettoyer-atelier.sh                 supprime tout ce qui commence par etuNN-
 ├── enonce/
-│   ├── enonce.md                       énoncé étudiant (Markdown, source de vérité)
+│   ├── enonce.md                           énoncé étudiant (Markdown, source de vérité)
 │   ├── Atelier_IAM_compte_partage.docx     même énoncé au format Word
 │   └── images/
-└── archive/                            énoncé d'origine (compte AWS personnel par étudiant), pour référence
+└── archive/                                énoncé d'origine (compte AWS personnel par étudiant), pour référence
 ```
 
 La tag policy `atelier-ns` est **partagée par tous les ateliers** : elle est dans
@@ -79,7 +79,7 @@ Le compte sandbox existe et les SCP sont en place : voir [`docs/sandbox-setup.md
 2. **Récupère les scripts dans CloudShell** (Région Paris, connecté avec `prof-<prénom>`), par exemple en clonant le dépôt,
 
    *(CloudShell indisponible ? Les mêmes scripts se lancent en local avec l'AWS CLI et l'option* `--profil <nom>` *: voir* [`docs/execution-locale.md`](../../docs/execution-locale.md)*)*,
-    ou en important le dossier `labs/` en entier (les scripts lisent `../iam_policies/Atelier-Etudiant.json` et `../../_lib/etudiants.sh`, garde donc l'arborescence) :
+    ou en important le dossier `labs/` en entier (les scripts lisent `../iam_policies/Atelier-IAM-Etudiant.json` et `../../_lib/etudiants.sh`, garde donc l'arborescence) :
 3. **Liste des étudiants** : exporte-la d'Excel en CSV (*Enregistrer sous → CSV UTF-8*), avec une ligne d'en-tête et les
 
    colonnes `nom` et `prenom` (modèle : [`etudiants.exemple.csv`](../_lib/etudiants.exemple.csv)) :
