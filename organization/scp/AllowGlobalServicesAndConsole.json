@@ -1,0 +1,37 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowGlobalAndConsoleServices",
+      "Effect": "Allow",
+      "Action": [
+        "iam:*",
+        "sts:*",
+        "signin:*",
+        "uxc:*",
+        "consoleapp:*",
+        "cloudshell:*",
+        "access-analyzer:*",
+        "kms:*",
+        "health:*",
+        "notifications:*",
+        "notifications-contacts:*",
+        "resource-explorer-2:*",
+        "tag:GetResources",
+        "support:*",
+        "servicequotas:*",
+        "billing:*",
+        "ce:*",
+        "budgets:*",
+        "freetier:*",
+        "cloudtrail:LookupEvents",
+        "organizations:Describe*",
+        "organizations:List*",
+        "account:Get*",
+        "account:List*",
+        "ec2:DescribeRegions"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
