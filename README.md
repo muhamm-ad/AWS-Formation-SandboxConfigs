@@ -13,16 +13,17 @@ Le dépôt contient les politiques d'organisation communes (SCP, tag policy) et,
 | Atelier | Services | Guide enseignant | Énoncé étudiant |
 |---|---|---|---|
 | **IAM** | IAM, EC2 (`t3.micro`), S3, CloudShell | [`labs/iam/`](labs/iam/README.md) | [`enonce.md`](labs/iam/enonce/enonce.md) |
+| **S3** | S3, CloudShell, Access Analyzer | [`labs/s3/`](labs/s3/README.md) | [`enonce.md`](labs/s3/enonce/enonce.md) |
 
 ### Ajouter un atelier
 
-Un nouvel atelier (S3, EC2, RDS…) part du gabarit [`labs/_template/`](labs/_template/README.md). Par exemple, pour S3 :
+Un nouvel atelier (EC2, RDS…) part du gabarit [`labs/_template/`](labs/_template/README.md). Par exemple, pour RDS :
 
 ```bash
-make new-lab DIR=s3 NAME=S3
+make new-lab DIR=rds NAME=RDS
 ```
 
-La commande crée `labs/s3/`. Suis ensuite [`docs/ajouter-un-atelier.md`](docs/ajouter-un-atelier.md), puis ajoute l'atelier
+La commande crée `labs/rds/`. Suis ensuite [`docs/ajouter-un-atelier.md`](docs/ajouter-un-atelier.md), puis ajoute l'atelier
 au tableau des ateliers actuels.
 
 ## Comment les politiques s'empilent
@@ -32,26 +33,27 @@ flowchart TB
     ROOT["<b>Root</b><br/>FullAWSAccess<br/>ManagedAccountSecurityControlPolicy (AWS)"]
     OU["<b>OU Enseignement</b><br/>FullAWSAccess<br/>LimitRegions : Deny Régions, root, rôle d'accès"]
     ACC["<b>Compte sandbox</b><br/>AllowGlobalServicesAndConsole : socle (Allow)<br/>+ SandboxServices : services des ateliers (Allow + Deny de coût)<br/>AtelierTags"]
-    ST["<b>Étudiant etuNN-prénomnom</b><br/>politique Atelier-Etudiant + même politique en limite<br/>balise atelier-ns=etuNN"]
+    ST["<b>Étudiant etuNN-prénomnom</b><br/>groupe Atelier-IAM-Etudiants (politique de l'atelier)<br/>limite : plafond commun Atelier-Plafond<br/>balise atelier-ns=etuNN"]
     ROOT --> OU --> ACC --> ST
 ```
 
 - **Garde-fous par OU** (Régions, root) : en `Deny`, valables pour tous les comptes d'enseignement.
 - **Liste d'autorisations par compte** : **une seule SCP de services** pour tous les ateliers ; on n'y touche que pour un service nouveau.
-- **Isolation par étudiant** : espace `etuNN`, balise, limite des autorisations, `Deny` sur le compte du prof.
+- **Isolation par étudiant** : espace `etuNN`, balise, limite des autorisations (le plafond commun de tous les ateliers), `Deny` sur le compte du prof.
 
 Détails et règles d'évaluation : [`docs/architecture.md`](docs/architecture.md).
 
 ## Démarrage rapide
 
 1. **Créer le compte sandbox**, les SCP et la tag policy, une fois : [`docs/sandbox-setup.md`](docs/sandbox-setup.md).
-2. **Préparer un atelier** : le guide de [`labs/iam/`](labs/iam/README.md) (`preparer-atelier.sh`, test avec un faux étudiant, distribution des identifiants). CloudShell indisponible ? Les scripts se lancent aussi en local avec l'AWS CLI : [`docs/execution-locale.md`](docs/execution-locale.md).
-3. **Après la séance** : `nettoyer-atelier.sh` (simulation, puis `--go`).
+2. **Préparer un atelier** : le guide de [`labs/iam/`](labs/iam/README.md) (`./atelier.sh preparer iam`, test avec un faux étudiant, distribution des identifiants). CloudShell indisponible ? Les scripts se lancent aussi en local avec l'AWS CLI : [`docs/execution-locale.md`](docs/execution-locale.md).
+3. **Après la séance** : `./atelier.sh nettoyer iam` (simulation, puis `--go`).
 
 ## Arborescence
 
 ```
 README.md                 cette page
+atelier.sh                point d'entrée : ./atelier.sh preparer|nettoyer <atelier> ...
 Makefile                  make check | test | new-lab | validate-aws | docx
 docs/
   architecture.md         OU, SCP, RCP, tag policies, évaluation, isolation des étudiants
@@ -62,9 +64,9 @@ organization/
   scp/                    LimitRegions (OU) ; socle et SandboxServices (compte sandbox)
   tag-policies/           AtelierTags (partagée par tous les ateliers)
 labs/
-  _template/              gabarit d'atelier (politique étudiante, scripts, énoncé)
-  _lib/                   scripts partagés : liste d'étudiants CSV, attribution des espaces etuNN
-  iam/                    atelier IAM : README, iam_policies/, scripts/, enonce/ (+ .docx), archive/
+  _template/              gabarit d'atelier (politique étudiante, lab.sh, énoncé)
+  _lib/                   logique commune des scripts : préparer, nettoyer, plafond commun, liste d'étudiants CSV, espaces etuNN
+  iam/                    atelier IAM : README, lab.sh, iam_policies/, enonce/ (+ .odt), archive/
 tools/                    check.sh, test-scripts.sh, nouvel-atelier.sh, validate-aws.sh
 .github/workflows/        check.yml : make check et make test à chaque push
 ```

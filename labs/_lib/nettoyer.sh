@@ -1,16 +1,25 @@
 #!/usr/bin/env bash
-# Supprime tout ce que les étudiants ont créé pendant l'atelier (tout ce qui commence par etuNN-).
-# Par défaut, garde les comptes des étudiants eux-mêmes (membres du groupe Atelier-Etudiants)
-# pour les prochains ateliers. Ajoute --tout pour les supprimer aussi.
+# shellcheck disable=SC2154
+# (SC2154 : LAB_NAME est défini par atelier.sh et labs/<atelier>/lab.sh.)
 #
-#   ./nettoyer-atelier.sh            # simulation : affiche ce qui serait supprimé
-#   ./nettoyer-atelier.sh --go       # supprime pour de vrai
-#   ./nettoyer-atelier.sh --go --tout
-#   ./nettoyer-atelier.sh --profil sandbox   # en local : profil AWS CLI (se combine avec les autres options)
+# Logique commune de « ./atelier.sh nettoyer <atelier> [--go] [--tout] [--profil NOM] ».
+# Ce fichier se SOURCE (par atelier.sh), il ne s'exécute pas seul.
+# Supprime tout ce que les étudiants ont créé pendant l'atelier (tout ce qui commence par etuNN-).
+# ATTENTION : le nettoyage porte sur tous les ateliers, pas seulement celui qu'on nomme : tout ce qui commence par etuNN- disparaît.
+# Par défaut, garde les comptes des étudiants eux-mêmes (membres d'un groupe Atelier-<Nom>-Etudiants) pour les prochains
+# ateliers. Ajoute --tout pour les supprimer aussi.
+#
+#   ./atelier.sh nettoyer iam            # simulation : affiche ce qui serait supprimé
+#   ./atelier.sh nettoyer iam --go       # supprime pour de vrai
+#   ./atelier.sh nettoyer iam --go --tout
+#   ./atelier.sh nettoyer iam --profil sandbox   # en local : profil AWS CLI (se combine avec les autres options)
+#
+# Paramètres de l'atelier, dans labs/<atelier>/lab.sh :
+#   REGIONS                      Régions où les étudiants ont pu créer des ressources (défaut : eu-west-3 us-east-1)
+#   lab_nettoyer_ressources()    ressources propres à l'atelier, supprimées EN PREMIER (facultatif ; utiliser « run »)
 set -uo pipefail
 
-REGIONS="eu-west-3 us-east-1"
-GROUP_NAME="Atelier-Etudiants"
+REGIONS="${REGIONS:-eu-west-3 us-east-1}"
 PREFIX_RE='^etu[0-9][0-9]-'
 GO=false; TOUT=false
 while [ $# -gt 0 ]; do
@@ -19,7 +28,7 @@ while [ $# -gt 0 ]; do
     --tout) TOUT=true ;;
     --profil) export AWS_PROFILE="${2:?--profil demande un nom de profil AWS CLI}"; shift ;;
     -*) echo "Option inconnue : $1 (options : --go, --tout, --profil <nom>)" >&2; exit 2 ;;
-    *) echo "Argument inattendu : $1 (nettoyer-atelier.sh ne prend pas de fichier ; options : --go, --tout, --profil <nom>)" >&2; exit 2 ;;
+    *) echo "Argument inattendu : $1 (le nettoyage ne prend pas de fichier ; options : --go, --tout, --profil <nom>)" >&2; exit 2 ;;
   esac
   shift
 done
@@ -30,9 +39,24 @@ IDENTITE="$(aws sts get-caller-identity --query Arn --output text)" || {
 echo "Identité AWS : ${IDENTITE} — profil : ${AWS_PROFILE:-(par défaut)}"
 $GO || echo "=== Mode simulation : rien n'est supprimé. Relance avec --go. ==="
 
-# Étudiants à conserver
-KEEP="$(aws iam get-group --group-name "$GROUP_NAME" --query 'Users[].UserName' --output text 2>/dev/null | tr '\t' '\n')"
+# Étudiants à conserver : les membres de tous les groupes Atelier-<Nom>-Etudiants (un étudiant peut n'être que dans un autre atelier)
+KEEP="$(for G in $(aws iam list-groups --output text \
+          --query "Groups[?starts_with(GroupName,'Atelier-') && ends_with(GroupName,'-Etudiants')].GroupName" 2>/dev/null); do
+          aws iam get-group --group-name "$G" --query 'Users[].UserName' --output text 2>/dev/null
+        done | tr '\t' '\n' | sort -u)"
 $TOUT && KEEP=""
+# Garde-fou : sans la liste des étudiants à conserver, --go supprimerait aussi leurs comptes
+if $GO && ! $TOUT && [ -z "$KEEP" ]; then
+  echo "Aucun groupe Atelier-<Nom>-Etudiants avec des membres : les comptes des étudiants ne seraient pas reconnus et seraient supprimés." >&2
+  echo "Lance d'abord « ./atelier.sh preparer <atelier> liste.csv », ou ajoute --tout." >&2
+  exit 1
+fi
+
+# Ressources propres à l'atelier (lab.sh), à supprimer avant le nettoyage générique
+if declare -F lab_nettoyer_ressources >/dev/null; then
+  echo "0. Ressources propres à l'atelier ${LAB_NAME}"
+  lab_nettoyer_ressources
+fi
 
 echo "1. Instances EC2 étiquetées atelier-ns"
 for REGION in $REGIONS; do
@@ -44,6 +68,14 @@ done
 
 echo "2. Compartiments S3 etuNN-*"
 for B in $(aws s3api list-buckets --query 'Buckets[].Name' --output text | tr '\t' '\n' | grep -E "$PREFIX_RE"); do
+  # « rb --force » ne supprime que les objets courants : on supprime d'abord les versions et les marqueurs de
+  # suppression (compartiment versionné, atelier S3), sans quoi le compartiment ne se supprime pas.
+  for TYPE in Versions DeleteMarkers; do
+    aws s3api list-object-versions --bucket "$B" --query "${TYPE}[].[Key,VersionId]" --output text 2>/dev/null \
+      | while IFS=$'\t' read -r KEY VERSION; do
+          [ -n "$KEY" ] && [ "$KEY" != "None" ] && run aws s3api delete-object --bucket "$B" --key "$KEY" --version-id "$VERSION"
+        done
+  done
   run aws s3 rb "s3://${B}" --force
 done
 

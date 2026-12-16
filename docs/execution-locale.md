@@ -1,13 +1,13 @@
 # Exécuter les scripts en local (sans CloudShell)
 
-Les scripts `preparer-atelier.sh` et `nettoyer-atelier.sh` ne dépendent pas de CloudShell : ce sont des scripts bash qui
+Le script `atelier.sh` (préparer et nettoyer un atelier) ne dépend pas de CloudShell : c'est un script bash qui
 appellent l'AWS CLI. Si CloudShell est indisponible (vérification du compte en cours, restriction, panne), on les lance depuis
 son propre poste, **avec les mêmes commandes**, plus l'option `--profil <nom>` pour désigner le compte.
 
 | | CloudShell | En local |
 |---|---|---|
 | Identifiants | ceux de la session de console | un **profil** AWS CLI (`--profil sandbox`) |
-| Outils (bash, awk, sed, openssl…) | déjà installés | à vérifier (§ 1) ; le script les contrôle au démarrage |
+| Outils (bash, awk, sed, openssl, jq…) | déjà installés | à vérifier (§ 1) ; le script les contrôle au démarrage |
 | Liste des étudiants, `identifiants.csv` | *Upload file* / *Download file* | un dossier du poste, **hors du dépôt** |
 
 > [!WARNING]
@@ -22,6 +22,7 @@ son propre poste, **avec les mêmes commandes**, plus l'option `--profil <nom>` 
 | bash | ≥ 4.4 | Linux : déjà là. macOS : `brew install bash` (le bash 3.2 du système ne convient pas). Windows : WSL 2 |
 | AWS CLI | v2, **≥ 2.32** pour `aws login` | [installateur officiel](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) ; macOS : `brew install awscli` |
 | `awk`, `iconv`, `openssl` | courants | Linux : présents ; macOS : présents ou `brew install gawk openssl` |
+| `jq` | courant | Linux : `apt install jq` ; macOS : `brew install jq` (assemble le plafond commun des ateliers) |
 | `sed` **GNU** | — | Linux : déjà là. macOS : `brew install gnu-sed`, puis ajoute `$(brew --prefix)/opt/gnu-sed/libexec/gnubin` en tête du `PATH` |
 
 ```bash
@@ -88,17 +89,17 @@ Garde la liste et `identifiants.csv` dans un dossier **hors du dépôt** : `iden
 (droits `600`), et il n'y a plus ni envoi ni téléchargement de fichier.
 
 ```bash
-git clone <URL-du-dépôt> && cd <dépôt>/labs/iam/scripts
+git clone <URL-du-dépôt> && cd <dépôt>
 mkdir -p ~/classe                       # y mettre etudiants.csv (export d'Excel)
 
-PROF_USER=prof-<prénom> ./preparer-atelier.sh ~/classe/etudiants.csv --profil sandbox --plan   # plan, ne crée rien
-PROF_USER=prof-<prénom> ./preparer-atelier.sh ~/classe/etudiants.csv --profil sandbox
+PROF_USER=prof-<prénom> ./atelier.sh preparer iam ~/classe/etudiants.csv --profil sandbox --plan   # plan, ne crée rien
+PROF_USER=prof-<prénom> ./atelier.sh preparer iam ~/classe/etudiants.csv --profil sandbox
 
-./nettoyer-atelier.sh --profil sandbox           # simulation
-./nettoyer-atelier.sh --profil sandbox --go      # suppression
+./atelier.sh nettoyer iam --profil sandbox           # simulation
+./atelier.sh nettoyer iam --profil sandbox --go      # suppression
 ```
 
-`--profil sandbox` équivaut à `AWS_PROFILE=sandbox` et se combine avec les autres options. `nettoyer-atelier.sh` refuse
+`--profil sandbox` équivaut à `AWS_PROFILE=sandbox` et se combine avec les autres options. `atelier.sh nettoyer` refuse
 maintenant toute option inconnue (une faute de frappe sur `--go` ne passe plus inaperçue).
 
 ## 5. Dépannage
@@ -106,7 +107,7 @@ maintenant toute option inconnue (une faute de frappe sur `--go` ne passe plus i
 | Message ou symptôme | Cause et remède |
 |---|---|
 | `Outils manquants : …` | Installer l'outil (§ 1). |
-| `bash ≥ 4.4 requis` | macOS : `brew install bash`, puis relancer avec ce bash (`/opt/homebrew/bin/bash ./preparer-atelier.sh …`). |
+| `bash ≥ 4.4 requis` | macOS : `brew install bash`, puis relancer avec ce bash (`/opt/homebrew/bin/bash ./atelier.sh preparer …`). |
 | `GNU sed est requis` | macOS : `brew install gnu-sed` et `gnubin` en tête du `PATH`. |
 | `Identifiants AWS absents ou expirés` | Relancer `aws login --profile sandbox` (voie A) ou rouvrir la session (voie B). Les scripts sont relançables sans risque. |
 | `L'utilisateur prof-… n'existe pas` | Mauvais compte ou mauvais profil : refaire le § 3. |

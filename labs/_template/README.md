@@ -11,8 +11,8 @@ Ce guide s'adresse à l'**enseignant**. L'énoncé distribué aux étudiants est
 | **Services AWS** | TODO-ATELIER (par ex. S3, CloudShell) |
 | **Durée de l'énoncé** | TODO-ATELIER |
 | **SCP** | pas de SCP propre : [`SandboxServices`](../../organization/scp/SandboxServices.json), commune à tous les ateliers |
-| **Politique étudiante** | [`iam_policies/Atelier-XXX-Etudiant.json`](iam_policies/Atelier-XXX-Etudiant.json) : sert aussi de limite des autorisations |
-| **Scripts** | [`scripts/preparer-atelier.sh`](scripts/preparer-atelier.sh), [`scripts/nettoyer-atelier.sh`](scripts/nettoyer-atelier.sh) |
+| **Politique étudiante** | [`iam_policies/Atelier-XXX-Etudiant.json`](iam_policies/Atelier-XXX-Etudiant.json) : droits du groupe ; elle entre aussi dans le plafond commun `Atelier-Plafond` |
+| **Paramètres et scripts** | [`lab.sh`](lab.sh) (nom, Région, fonctions propres à l'atelier) ; la logique est commune : [`atelier.sh`](../../atelier.sh) et [`labs/_lib/`](../_lib/preparer.sh) |
 | **Énoncé** | [`enonce/enonce.md`](enonce/enonce.md) (source de vérité) |
 
 ## Comment c'est protégé
@@ -20,7 +20,7 @@ Ce guide s'adresse à l'**enseignant**. L'énoncé distribué aux étudiants est
 | Garde-fou | Effet |
 |---|---|
 | Politique `Atelier-XXX-Etudiant` attachée au groupe `Atelier-XXX-Etudiants` | Donne les droits de l'atelier, uniquement sur `etuNN-*` |
-| La même politique posée comme **limite des autorisations** | Plafonne les étudiants et tout ce qu'ils créent |
+| Le **plafond commun** `Atelier-Plafond` (fusion des politiques de tous les ateliers) posé comme **limite des autorisations** | Plafonne les étudiants et tout ce qu'ils créent ; les ateliers se cumulent |
 | Création d'utilisateur ou de rôle seulement avec la limite + la balise `atelier-ns=etuNN` | Pas d'identité « libre » |
 | `Deny` explicite sur l'utilisateur du prof, `OrganizationAccountAccessRole` et `Atelier-*` | Le prof et l'atelier sont intouchables |
 | TODO-ATELIER garde-fous propres à l'atelier (types, tailles, Régions) | TODO-ATELIER |
@@ -32,16 +32,15 @@ Prérequis : le compte sandbox existe ([`docs/sandbox-setup.md`](../../docs/sand
 1. **Vérifie la SCP** : les services de l'atelier doivent être dans `SandboxServices` (sinon, ajoute-les et mets à jour la politique dans Organizations).
 2. **Prépare** depuis CloudShell, avec `prof-<prénom>` (ou en local avec l'AWS CLI et `--profil <nom>` : [`docs/execution-locale.md`](../../docs/execution-locale.md)) :
    ```bash
-   cd labs/xxx/scripts
-   PROF_USER=prof-<prénom> ./preparer-atelier.sh ~/etudiants.csv --plan   # contrôle la liste et affiche les espaces
-   PROF_USER=prof-<prénom> ./preparer-atelier.sh ~/etudiants.csv
+   PROF_USER=prof-<prénom> ./atelier.sh preparer xxx ~/etudiants.csv --plan   # contrôle la liste et affiche les espaces
+   PROF_USER=prof-<prénom> ./atelier.sh preparer xxx ~/etudiants.csv
    ```
    Première préparation du compte ? Ajoute `REGLAGES_GLOBAUX=1` (politique de mots de passe, analyseur d'accès).
    La liste est un CSV d'Excel à deux colonnes `nom` et `prenom` (modèle : [`etudiants.exemple.csv`](../_lib/etudiants.exemple.csv) ;
    règles complètes en tête de [`etudiants.sh`](../_lib/etudiants.sh)) : gardez la même liste et le même `identifiants.csv` pour tous les ateliers.
 3. **Teste** avec un faux étudiant et fais l'atelier en entier avant la séance.
 4. **Distribue** à chaque étudiant **sa** ligne de `identifiants.csv` (créé à côté de la liste, jamais versionné).
-5. **Après la séance** : `./nettoyer-atelier.sh` (simulation), puis `--go` (et `--tout` pour supprimer aussi les comptes étudiants).
+5. **Après la séance** : `./atelier.sh nettoyer xxx` (simulation), puis `--go` (et `--tout` pour supprimer aussi les comptes étudiants).
 
 ## Côté étudiant
 

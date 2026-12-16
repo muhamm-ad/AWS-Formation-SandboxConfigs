@@ -72,7 +72,7 @@ flowchart LR
     D -- oui --> X1["❌ Refusé"]
     D -- non --> S{"Allow dans les SCP<br/>à chaque niveau ?<br/>Root ∩ OU ∩ compte"}
     S -- non --> X2["❌ Refus implicite"]
-    S -- oui --> B{"La limite des autorisations<br/>Atelier-Etudiant l'autorise ?"}
+    S -- oui --> B{"La limite des autorisations<br/>Atelier-Plafond l'autorise ?"}
     B -- non --> X3["❌ Refus implicite"]
     B -- oui --> I{"Une politique d'identité<br/>(groupe) l'autorise ?"}
     I -- non --> X4["❌ Refus implicite"]
@@ -93,9 +93,9 @@ Chaque étudiant a un utilisateur IAM `etuNN-<prénomnom>` et ne peut agir que d
 flowchart TB
     subgraph U["Utilisateur etu07-fatoundiaye"]
         T["Balise atelier-ns = etu07"]
-        L["Limite des autorisations = Atelier-Etudiant"]
+        L["Limite des autorisations = Atelier-Plafond"]
     end
-    G["Groupe Atelier-Etudiants<br/>politique Atelier-Etudiant"] --> U
+    G["Groupe Atelier-IAM-Etudiants<br/>politique Atelier-IAM-Etudiant"] --> U
     U -- "crée seulement des ressources etu07-*" --> RES["etu07-awa (utilisateur)<br/>etu07-Developpeurs (groupe)<br/>etu07-terangashop-xx (bucket)<br/>etu07-ec2-lecture-s3 (rôle)"]
     U -. "ne peut pas créer sans<br/>limite ET balise atelier-ns=etu07" .-> X["Utilisateur ou rôle libre<br/>(escalade de privilèges)"]
     PROF["Utilisateur prof-&lt;prénom&gt;<br/>OrganizationAccountAccessRole<br/>Atelier-* (politique, groupe)"]
@@ -103,19 +103,51 @@ flowchart TB
 ```
 
 - **Espace** = la balise `atelier-ns=etuNN` portée par l'utilisateur ; les ressources se nomment `etuNN-*`. Les politiques s'écrivent avec `${aws:PrincipalTag/atelier-ns}-*`, donc la même politique sert à tous les étudiants.
-- **La politique étudiante sert aussi de limite des autorisations** (*permissions boundary*) sur chaque étudiant et sur tout ce qu'il crée. Même s'il s'attache `AdministratorAccess`, un utilisateur créé par un étudiant ne dépasse jamais cette limite.
-- **Création d'utilisateur ou de rôle** autorisée seulement avec la limite `Atelier-Etudiant` **et** la balise `atelier-ns` égale à celle de l'étudiant : on ne peut pas fabriquer d'identité « libre ».
+- **Le plafond commun `Atelier-Plafond` sert de limite des autorisations** (*permissions boundary*) sur chaque étudiant et sur tout ce qu'il crée. Même s'il s'attache `AdministratorAccess`, un utilisateur créé par un étudiant ne dépasse jamais ce plafond (détail ci-dessous).
+- **Création d'utilisateur ou de rôle** autorisée seulement avec la limite `Atelier-Plafond` **et** la balise `atelier-ns` égale à celle de l'étudiant : on ne peut pas fabriquer d'identité « libre ».
 - **`Deny` explicite** sur l'utilisateur du prof (`PROF_USER`), sur `OrganizationAccountAccessRole` et sur `Atelier-*` ; un étudiant ne peut pas supprimer son propre utilisateur.
 - **EC2** : Paris uniquement, instances micro uniquement, disque ≤ 30 Go, balise obligatoire, groupe de sécurité partagé `atelier-ssh` créé par le prof.
 - **Pas de clés d'accès** pour les étudiants : la CLI se fait dans CloudShell, avec leur identité.
 
-### Un atelier à la fois pour les étudiants
+### Plusieurs ateliers en même temps (le plafond commun)
 
-`SandboxServices` ouvre tous les ateliers à la fois, mais **une limite des autorisations est unique par
-identité**. Chaque nouvel atelier a sa propre politique étudiante (`Atelier-<Nom>-Etudiant`, voir
-[`ajouter-un-atelier.md`](ajouter-un-atelier.md)) : quand on change d'atelier, le script `preparer`
-du gabarit repose la nouvelle limite sur les étudiants déjà créés. L'atelier IAM, lui, garde le nom
-historique `Atelier-Etudiant` et son script ignore les comptes existants.
+`SandboxServices` ouvre tous les ateliers à la fois, mais **une limite des autorisations est unique par identité** : si la
+limite d'un étudiant était la politique du dernier atelier préparé, les droits des autres ateliers seraient bloqués. La limite
+est donc un **plafond commun**, `Atelier-Plafond`, qui contient les droits de **tous** les ateliers :
+
+```mermaid
+flowchart LR
+    P1["Atelier-IAM-Etudiant<br/>(politique du groupe IAM)"] --> M{{"labs/_lib/plafond.sh<br/>fusion des Allow"}}
+    P2["Atelier-S3-Etudiant<br/>(politique du groupe S3)"] --> M
+    M --> PL["Atelier-Plafond<br/>limite de chaque étudiant<br/>et de ce qu'il crée"]
+    G1["Groupe Atelier-IAM-Etudiants"] --> U["Étudiant etuNN"]
+    G2["Groupe Atelier-S3-Etudiants"] --> U
+    PL -. "borne" .-> U
+```
+
+- **Chaque atelier garde son groupe et sa politique** (`Atelier-<Nom>-Etudiants` / `Atelier-<Nom>-Etudiant`). Un étudiant peut
+  être dans plusieurs groupes : ses droits sont la **réunion** des politiques de ses groupes, **bornée** par le plafond. Les
+  ateliers se cumulent ; un étudiant qui n'est pas dans le groupe d'un atelier n'a pas ses droits, même si le plafond les contient.
+- **Le plafond est construit par `./atelier.sh preparer`** (à chaque lancement, nouvelle version) en fusionnant les politiques
+  de tous les ateliers de `labs/` : seules les instructions `Allow` y entrent, celles qui ont les mêmes `Effect`, `Resource` et
+  `Condition` sont réunies (union des actions), les `Sid` restent uniques. Le gabarit `_template` n'y entre pas.
+- **Les `Deny` restent dans la politique de chaque atelier** (groupe) : placé dans le plafond, un `Deny` vaudrait pour tous les
+  ateliers. Les `Allow` du plafond ne visent que l'espace `etuNN-*` (hors lectures), donc un utilisateur créé par un étudiant
+  n'a pas besoin de ces `Deny` pour rester dans son espace.
+- **Les ateliers créent avec le même plafond** : la condition « limite + balise » de chaque politique d'atelier exige
+  `Atelier-Plafond`, jamais la politique de l'atelier.
+- **Taille** : le plafond est une politique gérée, donc **< 6 144 caractères sans espaces**, comme chaque politique. `make check` le
+  calcule ; `preparer` refuse de publier un plafond trop grand, avant de créer quoi que ce soit. Quand la fusion déborde, on écrit
+  pour l'atelier le plus gros une version réduite, `iam_policies/Plafond-<Nom>.json`, qui remplace sa politique entière dans la
+  fusion (voir [`ajouter-un-atelier.md`](ajouter-un-atelier.md#le-plafond-commun-limite-des-étudiants)).
+- **Contrepartie** : un utilisateur ou un rôle créé par un étudiant a pour limite le plafond, donc **les droits de tous les ateliers**,
+  y compris ceux d'un atelier auquel l'étudiant n'a pas accès, mais toujours dans l'espace `etuNN-*` de cet étudiant.
+- **Pourquoi pas sans limite sur l'étudiant** : AWS ne permet pas de borner `iam:AddUserToGroup` par une condition (pas de
+  balise sur les groupes). Sans limite, un étudiant créerait un groupe `etuNN-x`, y attacherait `AdministratorAccess` et s'y ajouterait.
+- **Migration** : relancer `./atelier.sh preparer <atelier> liste.csv` pose le plafond sur les étudiants existants, sans changer
+  leur mot de passe. Les utilisateurs et rôles déjà créés par les étudiants gardent leur ancienne limite et continuent de
+  fonctionner jusqu'au nettoyage.
+- **Quotas IAM** : environ 10 groupes et 10 politiques gérées par utilisateur, donc une dizaine d'ateliers par étudiant au plus.
 
 ## 5. Tag policy
 
@@ -147,6 +179,7 @@ dans ce dépôt pour l'instant ; l'organisation garde `RCPFullAWSAccess`, si le 
 |---|---|---|
 | SCP | 5 120 caractères (JSON minifié) | oui |
 | Tag policy | 10 000 caractères | oui |
-| Politique IAM gérée (dont la limite des autorisations) | 6 144 caractères sans les espaces | oui, après remplacement des placeholders |
+| Politique IAM gérée (dont le plafond commun, fusion de tous les ateliers) | 6 144 caractères sans les espaces | oui, après remplacement des placeholders |
 
-La politique `Atelier-Etudiant` fait environ 5,5 ko sur 6 144 : **peu de marge** pour y ajouter des instructions.
+La politique `Atelier-IAM-Etudiant` fait environ 5,5 ko sur 6 144, et le plafond fusionné environ 5,0 ko : **peu de marge** pour y ajouter
+des instructions ou des ateliers (`make check` affiche les deux tailles).

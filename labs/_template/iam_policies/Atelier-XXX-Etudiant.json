@@ -31,7 +31,9 @@
         "arn:aws:iam::ACCOUNT_ID:user/${aws:PrincipalTag/atelier-ns}-*",
         "arn:aws:iam::ACCOUNT_ID:group/${aws:PrincipalTag/atelier-ns}-*",
         "arn:aws:iam::ACCOUNT_ID:policy/${aws:PrincipalTag/atelier-ns}-*",
-        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*"
+        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:instance-profile/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:mfa/${aws:PrincipalTag/atelier-ns}-*"
       ]
     },
     {
@@ -44,7 +46,7 @@
       ],
       "Condition": {
         "StringEquals": {
-          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-XXX-Etudiant",
+          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-Plafond",
           "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}"
         }
       }
@@ -58,7 +60,7 @@
         "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*"
       ],
       "Condition": {
-        "StringEquals": { "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-XXX-Etudiant" }
+        "StringEquals": { "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-Plafond" }
       }
     },
     {
@@ -67,7 +69,8 @@
       "Action": ["iam:TagUser", "iam:TagRole"],
       "Resource": [
         "arn:aws:iam::ACCOUNT_ID:user/${aws:PrincipalTag/atelier-ns}-*",
-        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*"
+        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:instance-profile/${aws:PrincipalTag/atelier-ns}-*"
       ],
       "Condition": {
         "StringEquals": { "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" },
