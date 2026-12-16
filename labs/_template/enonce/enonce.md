@@ -28,7 +28,7 @@
 >
 > Vous ne pouvez créer, modifier ou supprimer que ce dont le nom commence par `etuNN-`. Les ressources des autres étudiants et celles de l’enseignant vous sont interdites.
 >
-> À chaque création d’un **utilisateur** ou d’un **rôle**, posez la limite des autorisations `Atelier-XXX-Etudiant` et la balise `atelier-ns` = votre espace. Sans elles, AWS refuse la création. C’est voulu.
+> À chaque création d’un **utilisateur** ou d’un **rôle**, posez la limite des autorisations `Atelier-Plafond` et la balise `atelier-ns` = votre espace. Sans elles, AWS refuse la création. C’est voulu.
 >
 > TODO-ATELIER ajouter ici les règles propres à l’atelier (Région, taille des ressources, balise à poser au lancement…).
 
@@ -66,12 +66,12 @@ TODO-ATELIER rappel court du service AWS (ce que c’est, global ou régional, c
 
 1. Ouvrez l’**URL de connexion** donnée par l’enseignant (de la forme `https://<ID-du-compte>.signin.aws.amazon.com/console`) et connectez-vous avec `etuNN-<prénomnom>` et le mot de passe temporaire.
 2. Choisissez votre nouveau mot de passe.
-3. **IAM** → **Utilisateurs** → `etuNN-<prénomnom>`. Repérez la **limite des autorisations** `Atelier-XXX-Etudiant` et la **balise** `atelier-ns`, dont la valeur est votre espace.
+3. **IAM** → **Utilisateurs** → `etuNN-<prénomnom>`. Repérez la **limite des autorisations** `Atelier-Plafond` et la **balise** `atelier-ns`, dont la valeur est votre espace.
 
 > [!IMPORTANT]
 > **Point de contrôle**
 >
-> La page de votre utilisateur affiche la limite des autorisations `Atelier-XXX-Etudiant` et la balise `atelier-ns`.
+> La page de votre utilisateur affiche la limite des autorisations `Atelier-Plafond` et la balise `atelier-ns`.
 
 📸 **CAPTURE** — *La page de votre utilisateur, avec sa limite et sa balise (masquez l’identifiant du compte).*
 
@@ -132,7 +132,7 @@ Répondez dans votre compte-rendu, en quelques lignes par question.
 
 1. TODO-ATELIER question 1.
 2. TODO-ATELIER question 2.
-3. Pour créer un utilisateur ou un rôle, vous deviez poser la limite des autorisations `Atelier-XXX-Etudiant` et la balise `atelier-ns`. Pourquoi l’enseignant impose-t-il cette règle ?
+3. Pour créer un utilisateur ou un rôle, vous deviez poser la limite des autorisations `Atelier-Plafond` et la balise `atelier-ns`. Pourquoi l’enseignant impose-t-il cette règle ?
 
 ## Annexe — Équivalents en ligne de commande
 
@@ -141,6 +141,6 @@ Pour le bonus. Lancez ces commandes dans **CloudShell**, connecté avec `etuNN-<
 ```bash
 # TODO-ATELIER
 aws iam create-user --user-name etuNN-exemple \
-  --permissions-boundary arn:aws:iam::<ID-du-compte>:policy/Atelier-XXX-Etudiant \
+  --permissions-boundary arn:aws:iam::<ID-du-compte>:policy/Atelier-Plafond \
   --tags Key=atelier-ns,Value=etuNN
 ```

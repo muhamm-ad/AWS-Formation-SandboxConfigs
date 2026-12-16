@@ -68,6 +68,14 @@ done
 
 echo "2. Compartiments S3 etuNN-*"
 for B in $(aws s3api list-buckets --query 'Buckets[].Name' --output text | tr '\t' '\n' | grep -E "$PREFIX_RE"); do
+  # « rb --force » ne supprime que les objets courants : on supprime d'abord les versions et les marqueurs de
+  # suppression (compartiment versionné, atelier S3), sans quoi le compartiment ne se supprime pas.
+  for TYPE in Versions DeleteMarkers; do
+    aws s3api list-object-versions --bucket "$B" --query "${TYPE}[].[Key,VersionId]" --output text 2>/dev/null \
+      | while IFS=$'\t' read -r KEY VERSION; do
+          [ -n "$KEY" ] && [ "$KEY" != "None" ] && run aws s3api delete-object --bucket "$B" --key "$KEY" --version-id "$VERSION"
+        done
+  done
   run aws s3 rb "s3://${B}" --force
 done
 

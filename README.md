@@ -13,16 +13,17 @@ Le dépôt contient les politiques d'organisation communes (SCP, tag policy) et,
 | Atelier | Services | Guide enseignant | Énoncé étudiant |
 |---|---|---|---|
 | **IAM** | IAM, EC2 (`t3.micro`), S3, CloudShell | [`labs/iam/`](labs/iam/README.md) | [`enonce.md`](labs/iam/enonce/enonce.md) |
+| **S3** | S3, CloudShell, Access Analyzer | [`labs/s3/`](labs/s3/README.md) | [`enonce.md`](labs/s3/enonce/enonce.md) |
 
 ### Ajouter un atelier
 
-Un nouvel atelier (S3, EC2, RDS…) part du gabarit [`labs/_template/`](labs/_template/README.md). Par exemple, pour S3 :
+Un nouvel atelier (EC2, RDS…) part du gabarit [`labs/_template/`](labs/_template/README.md). Par exemple, pour RDS :
 
 ```bash
-make new-lab DIR=s3 NAME=S3
+make new-lab DIR=rds NAME=RDS
 ```
 
-La commande crée `labs/s3/`. Suis ensuite [`docs/ajouter-un-atelier.md`](docs/ajouter-un-atelier.md), puis ajoute l'atelier
+La commande crée `labs/rds/`. Suis ensuite [`docs/ajouter-un-atelier.md`](docs/ajouter-un-atelier.md), puis ajoute l'atelier
 au tableau des ateliers actuels.
 
 ## Comment les politiques s'empilent

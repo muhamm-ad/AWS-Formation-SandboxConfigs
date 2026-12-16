@@ -121,6 +121,9 @@ alerte par e-mail). La facture du sandbox arrive sur le compte principal.
 Dans le sandbox : S3 → *Paramètres de blocage de l'accès public pour ce compte* → **tout bloquer**.
 C'est un réglage global : les étudiants ne peuvent pas le modifier.
 
+> [!NOTE]
+> L'atelier S3 (partie F, site Web public) demande d'assouplir **deux** de ces quatre blocages pendant la séance, puis de tout re-bloquer : voir [`labs/s3/README.md`](../labs/s3/README.md#réglage-du-compte-pour-la-partie-f). Par défaut, garde tout bloqué.
+
 ## 7. Et ensuite
 
 Prépare un atelier : [`labs/iam/README.md`](../labs/iam/README.md) pour l'atelier IAM, ou

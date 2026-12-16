@@ -52,6 +52,10 @@ case "$1 $2" in
       *PolicyRoles*)  [ -f "$S/limite-roles" ] && cat "$S/limite-roles" ;;
     esac ;;
   "iam list-policy-versions") case "$*" in *"length(Versions)"*) echo 1 ;; esac ;;
+  "s3api list-buckets") [ -f "$S/buckets" ] && cat "$S/buckets" ;;
+  "s3api list-object-versions") b="$(arg --bucket "$@")"
+                       case "$*" in *Versions*) [ -f "$S/versions-$b" ] && cat "$S/versions-$b" ;; *DeleteMarkers*) [ -f "$S/marqueurs-$b" ] && cat "$S/marqueurs-$b" ;; esac ;;
+  "s3control get-public-access-block") if [ -f "$S/bpa" ]; then cat "$S/bpa"; else echo "An error occurred (NoSuchPublicAccessBlockConfiguration)" >&2; rc=254; fi ;;
   "ec2 describe-vpcs") echo vpc-1 ;;
   "ec2 describe-security-groups") if [ -f "$S/sg" ]; then echo sg-1; else echo None; fi ;;
   "ec2 create-security-group") touch "$S/sg"; echo sg-1 ;;
@@ -205,26 +209,26 @@ eq "remède : colonne etu → aucun doublon, registre reconstitué sans mot de p
 section "4. make new-lab + atelier.sh d'un deuxième atelier (faux aws)"
 R="$TMP/depot"; mkdir -p "$R"
 tar -C "$ROOT" --exclude=.git -cf - . | tar -C "$R" -xf -
-( cd "$R" && tools/nouvel-atelier.sh s3 S3 >/dev/null 2>&1 ) && pass "tools/nouvel-atelier.sh s3 S3" || fail "tools/nouvel-atelier.sh s3 S3"
-eq "lab.sh généré : LAB_NAME du nouvel atelier, aucun jeton XXX" "1 0" "$(grep -c '^LAB_NAME="S3"' "$R/labs/s3/lab.sh") $(grep -c 'XXX' "$R/labs/s3/lab.sh" || true)"
+( cd "$R" && tools/nouvel-atelier.sh rds RDS >/dev/null 2>&1 ) && pass "tools/nouvel-atelier.sh rds RDS" || fail "tools/nouvel-atelier.sh rds RDS"
+eq "lab.sh généré : LAB_NAME du nouvel atelier, aucun jeton XXX" "1 0" "$(grep -c '^LAB_NAME="RDS"' "$R/labs/rds/lab.sh") $(grep -c 'XXX' "$R/labs/rds/lab.sh" || true)"
 # fonctions propres à l'atelier : deux marqueurs pour vérifier qu'elles sont appelées
-printf '%s\n' 'lab_preparer_ressources() { echo MARQUEUR-PREPARER-S3; }' 'lab_nettoyer_ressources() { echo MARQUEUR-NETTOYER-S3; }' >> "$R/labs/s3/lab.sh"
-nouvel_etat s3
+printf '%s\n' 'lab_preparer_ressources() { echo MARQUEUR-PREPARER-RDS; }' 'lab_nettoyer_ressources() { echo MARQUEUR-NETTOYER-RDS; }' >> "$R/labs/rds/lab.sh"
+nouvel_etat rds
 printf 'nom;prenom\nNdiaye;Fatou\nDiallo;Moussa\n' > "$W/etudiants.csv"
 cp "$W/identifiants.csv" "$TMP/avant.csv"
 printf 'etu01-fatoundiaye\netu02-moussadiallo\n' > "$FAKE_STATE/users"   # les étudiants existent déjà (créés par l'atelier IAM)
-if PROF_USER=prof-demo "$R/atelier.sh" preparer s3 "$W/etudiants.csv" > "$TMP/s3.txt" 2>&1; then pass "atelier.sh preparer s3 s'exécute"
-else fail "atelier.sh preparer s3 s'exécute"; sed 's/^/      /' "$TMP/s3.txt"; fi
-grep -q MARQUEUR-PREPARER-S3 "$TMP/s3.txt" && pass "la fonction lab_preparer_ressources de l'atelier est appelée" || fail "la fonction lab_preparer_ressources de l'atelier est appelée"
-"$R/atelier.sh" nettoyer s3 > "$TMP/s3-nett.txt" 2>&1
-grep -q MARQUEUR-NETTOYER-S3 "$TMP/s3-nett.txt" && pass "la fonction lab_nettoyer_ressources de l'atelier est appelée" || fail "la fonction lab_nettoyer_ressources de l'atelier est appelée"
-eq "politique « Atelier-S3-Etudiant » créée une fois, groupe « Atelier-S3-Etudiants »" "1 1" "$(appels 'iam create-policy --policy-name Atelier-S3-Etudiant ') $(appels 'iam create-group --group-name Atelier-S3-Etudiants')"
-eq "étudiants existants : plafond + groupe de l'atelier, pas de nouveau compte, identifiants.csv intact" "2 2 0 0" "$(appels 'put-user-permissions-boundary.*policy/Atelier-Plafond$') $(appels 'add-user-to-group.*Atelier-S3-Etudiants') $(appels 'iam create-user') $(diff -q "$W/identifiants.csv" "$TMP/avant.csv" >/dev/null && echo 0 || echo 1)"
+if PROF_USER=prof-demo "$R/atelier.sh" preparer rds "$W/etudiants.csv" > "$TMP/rds.txt" 2>&1; then pass "atelier.sh preparer rds s'exécute"
+else fail "atelier.sh preparer rds s'exécute"; sed 's/^/      /' "$TMP/rds.txt"; fi
+grep -q MARQUEUR-PREPARER-RDS "$TMP/rds.txt" && pass "la fonction lab_preparer_ressources de l'atelier est appelée" || fail "la fonction lab_preparer_ressources de l'atelier est appelée"
+"$R/atelier.sh" nettoyer rds > "$TMP/rds-nett.txt" 2>&1
+grep -q MARQUEUR-NETTOYER-RDS "$TMP/rds-nett.txt" && pass "la fonction lab_nettoyer_ressources de l'atelier est appelée" || fail "la fonction lab_nettoyer_ressources de l'atelier est appelée"
+eq "politique « Atelier-RDS-Etudiant » créée une fois, groupe « Atelier-RDS-Etudiants »" "1 1" "$(appels 'iam create-policy --policy-name Atelier-RDS-Etudiant ') $(appels 'iam create-group --group-name Atelier-RDS-Etudiants')"
+eq "étudiants existants : plafond + groupe de l'atelier, pas de nouveau compte, identifiants.csv intact" "2 2 0 0" "$(appels 'put-user-permissions-boundary.*policy/Atelier-Plafond$') $(appels 'add-user-to-group.*Atelier-RDS-Etudiants') $(appels 'iam create-user') $(diff -q "$W/identifiants.csv" "$TMP/avant.csv" >/dev/null && echo 0 || echo 1)"
 
-eq "plafond commun et politique de l'atelier créés une fois chacun, politique attachée au groupe" "1 1 1" "$(appels 'iam create-policy --policy-name Atelier-Plafond ') $(appels 'iam create-policy --policy-name Atelier-S3-Etudiant ') $(appels 'attach-group-policy --group-name Atelier-S3-Etudiants --policy-arn .*policy/Atelier-S3-Etudiant$')"
+eq "plafond commun et politique de l'atelier créés une fois chacun, politique attachée au groupe" "1 1 1" "$(appels 'iam create-policy --policy-name Atelier-Plafond ') $(appels 'iam create-policy --policy-name Atelier-RDS-Etudiant ') $(appels 'attach-group-policy --group-name Atelier-RDS-Etudiants --policy-arn .*policy/Atelier-RDS-Etudiant$')"
 eq "aucune limite d'étudiant n'est la politique de l'atelier" "0" "$(grep -- 'permissions-boundary' "$FAKE_STATE/calls.log" | grep -vc 'policy/Atelier-Plafond' || true)"
 PD="$FAKE_STATE/doc-Atelier-Plafond"
-eq "plafond publié : les instructions des deux ateliers (IAM et S3)" "true true" "$(jq -r '[.Statement[].Sid] | "\(index("S3MesCompartiments") != null) \(index("ServiceS3DansMonEspace") != null)"' "$PD")"
+eq "plafond publié : les instructions des ateliers (IAM, S3 et RDS généré)" "true true" "$(jq -r '[.Statement[].Sid] | "\(index("S3MesCompartiments") != null) \(index("ServiceRDSDansMonEspace") != null)"' "$PD")"
 eq "plafond publié : aucun Deny, aucun placeholder" "0 0" "$(jq '[.Statement[] | select(.Effect == "Deny")] | length' "$PD") $(grep -c 'ACCOUNT_ID\|PROF_USER' "$PD" || true)"
 eq "plafond publié : la limite exigée à la création est le plafond lui-même" "arn:aws:iam::123456789012:policy/Atelier-Plafond" "$(jq -r '[.. | objects | select(has("iam:PermissionsBoundary")) | ."iam:PermissionsBoundary"] | unique | .[]' "$PD")"
 
@@ -234,7 +238,7 @@ printf 'LAB_NAME="Gros"\n' > "$R/labs/gros/lab.sh"
 jq -n '{Version: "2012-10-17", Statement: [{Sid: "Enorme", Effect: "Allow", Action: [range(0; 600) | "s3:Action\(.)ZZZZZZZZZZZZ"], Resource: "*"}]}' > "$R/labs/gros/iam_policies/Atelier-Gros-Etudiant.json"
 nouvel_etat gros
 printf 'etu01-fatoundiaye\netu02-moussadiallo\n' > "$FAKE_STATE/users"
-out="$(PROF_USER=prof-demo "$R/atelier.sh" preparer s3 "$W/etudiants.csv" 2>&1)"; rc=$?
+out="$(PROF_USER=prof-demo "$R/atelier.sh" preparer rds "$W/etudiants.csv" 2>&1)"; rc=$?
 eq "plafond trop grand : refusé" "1" "$rc"
 if grep -q "dépasse la limite AWS" <<< "$out" && grep -q "Atelier-Gros-Etudiant.json" <<< "$out" && grep -q "Plafond-<Nom>.json" <<< "$out"; then
   pass "… avec la taille de chaque source et la marche à suivre"; else fail "… avec la taille de chaque source et la marche à suivre"; fi
@@ -299,6 +303,33 @@ printf 'etu02-moussadiallo\n' > "$FAKE_STATE/membres-Atelier-S3-Etudiants"
 printf 'etu01-fatoundiaye\netu02-moussadiallo\netu03-outil\n' > "$FAKE_STATE/users"
 nett --go > "$TMP/nett-go.txt" 2>&1
 eq "nettoyage --go : seul l'utilisateur hors des groupes d'atelier est supprimé" "1 1" "$(appels 'iam delete-user --user-name etu03-outil') $(appels 'iam delete-user')"
+
+# Nettoyage S3 : les versions et les marqueurs de suppression partent AVANT le compartiment (compartiment versionné, atelier S3)
+nouvel_etat versions
+touch "$FAKE_STATE/group-Atelier-S3-Etudiants"; printf 'etu01-fatoundiaye\n' > "$FAKE_STATE/membres-Atelier-S3-Etudiants"
+printf 'etu01-fatoundiaye\n' > "$FAKE_STATE/users"
+printf 'etu01-terangashop-fd-produits\tautre-compartiment\n' > "$FAKE_STATE/buckets"
+printf 'prix.txt\tv1\nprix.txt\tv2\nimages/a b.jpg\tv9\n' > "$FAKE_STATE/versions-etu01-terangashop-fd-produits"
+printf 'prix.txt\tm1\n' > "$FAKE_STATE/marqueurs-etu01-terangashop-fd-produits"
+nett > "$TMP/nett-sim.txt" 2>&1
+eq "nettoyage S3 en simulation : versions et marqueurs listés, rien supprimé" "4 0" "$(grep -c 'simulation.*delete-object' "$TMP/nett-sim.txt") $(grep -cE 'delete-object|s3 rb' "$FAKE_STATE/calls.log" || true)"
+nett --go > "$TMP/nett-versions.txt" 2>&1
+eq "nettoyage S3 --go : 3 versions + 1 marqueur supprimés (clé avec espace comprise), seul le compartiment etuNN-* est visé" "4 1 0" "$(appels 'delete-object --bucket etu01-terangashop-fd-produits --key') $(appels 's3 rb s3://etu01-terangashop-fd-produits --force') $(appels 'autre-compartiment')"
+eq "nettoyage S3 --go : les suppressions de versions précèdent la suppression du compartiment" "ok" "$(awk '/delete-object/{d=NR} /s3 rb/{r=NR} END{print (d && r && d < r) ? "ok" : "ko"}' "$FAKE_STATE/calls.log")"
+eq "nettoyage S3 --go : la version précise est ciblée" "1" "$(appels 'delete-object .*--key images/a b.jpg --version-id v9')"
+
+# Atelier S3 : vérification (sans modification) du blocage de l'accès public du compte, avant la partie F
+BPA_OUT() { PROF_USER=prof-demo "$ROOT/atelier.sh" preparer s3 "$W/etudiants.csv" 2>&1; }
+nouvel_etat bpa-bloque; printf 'True\tTrue\n' > "$FAKE_STATE/bpa"
+BPA_OUT > "$TMP/bpa1.txt"
+grep -q "ATTENTION : le blocage de l'accès public du compte bloque la partie F" "$TMP/bpa1.txt" && pass "blocage actif : avertissement avant la partie F" || fail "blocage actif : avertissement avant la partie F"
+nouvel_etat bpa-assoupli; printf 'False\tFalse\n' > "$FAKE_STATE/bpa"
+BPA_OUT > "$TMP/bpa2.txt"
+grep -q "les politiques de compartiment publiques sont permises" "$TMP/bpa2.txt" && ! grep -q ATTENTION "$TMP/bpa2.txt" && pass "blocage assoupli : aucun avertissement" || fail "blocage assoupli : aucun avertissement"
+nouvel_etat bpa-absent
+BPA_OUT > "$TMP/bpa3.txt"
+grep -q "Aucun blocage de l'accès public au niveau du compte" "$TMP/bpa3.txt" && pass "aucune configuration : signalé sans erreur" || fail "aucune configuration : signalé sans erreur"
+eq "le script ne modifie jamais le réglage du compte" "0" "$(appels 'put-public-access-block')"
 
 # ── 7. Plafond commun : fusion des politiques d'ateliers ─────────────────────────────────────────
 section "7. labs/_lib/plafond.sh : fusion des politiques en un plafond"

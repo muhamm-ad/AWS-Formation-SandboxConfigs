@@ -1,5 +1,8 @@
 # Ajouter un atelier (S3, EC2, RDS…)
 
+> [!NOTE]
+> Les exemples de ce guide prennent **S3**, déjà ajouté au dépôt : [`labs/s3/`](../labs/s3/README.md) sert de modèle de politique, de `lab.sh`, d'énoncé et de README. Pour ton atelier, remplace `s3` et `S3` par ton dossier et ton nom (`rds`, `RDS`) : `make new-lab DIR=s3` refuserait d'écraser l'atelier existant.
+
 Un **atelier** = un ensemble de services AWS + un énoncé + une politique étudiante + un petit fichier de paramètres (`lab.sh`).
 Tout part du gabarit [`labs/_template/`](../labs/_template/README.md), qui reprend le mécanisme d'isolation de l'atelier IAM (espace `etuNN`, balise `atelier-ns`, limite des autorisations). Avant de commencer, lis [`architecture.md`](architecture.md) : les règles ci-dessous en découlent.
 
