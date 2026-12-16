@@ -56,12 +56,28 @@ check_size() { # fichier limite libellé
 for f in $(list '^organization/scp/[^/]+\.json$'); do jq empty "$f" 2>/dev/null && check_size "$f" "$SCP_MAX" "SCP"; done
 for f in $(list '^organization/tag-policies/[^/]+\.json$');         do jq empty "$f" 2>/dev/null && check_size "$f" "$TAG_MAX" "tag policy"; done
 for f in $(list '^labs/[^/]+/iam_policies/[^/]+\.json$');                    do jq empty "$f" 2>/dev/null && check_size "$f" "$IAM_MAX" "politique IAM / limite"; done
+# Plafond commun (limite des étudiants) = fusion des politiques de tous les ateliers : labs/_lib/plafond.sh
+# shellcheck source=../labs/_lib/plafond.sh
+source labs/_lib/plafond.sh
+PL="$(plafond_construire "$PWD" 123456789012 "$PROF64" | plafond_taille)"
+if [ "$PL" -le "$PLAFOND_MAX" ]; then ok "plafond fusionné ($(plafond_sources "$PWD" | wc -l | tr -d ' ') atelier(s)) : $PL / $PLAFOND_MAX ($PLAFOND_NAME)"
+else fail "plafond fusionné : $PL / $PLAFOND_MAX caractères : trop grand ($PLAFOND_NAME) ; écrire un iam_policies/Plafond-<Nom>.json réduit pour l'atelier le plus gros"; fi
+# Un atelier neuf (gabarit) doit encore tenir dans le plafond avec les ateliers existants
+mapfile -t PL_SRC < <(plafond_sources "$PWD")
+PLT="$(plafond_construire "$PWD" 123456789012 "$PROF64" "${PL_SRC[@]}" labs/_template/iam_policies/Atelier-XXX-Etudiant.json | plafond_taille)"
+[ "$PLT" -le "$PLAFOND_MAX" ] || warn "plafond : un nouvel atelier tiré du gabarit le porterait à $PLT / $PLAFOND_MAX : prévoir un Plafond-<Nom>.json réduit"
 
 # ---------------------------------------------------------------------------------------------
 section "3. Conventions des politiques"
 for f in $(list '^(organization/scp|labs/[^/]+/iam_policies)/[^/]+\.json$'); do
   jq empty "$f" 2>/dev/null || continue
   [ "$(jq -r '.Version' "$f")" = "2012-10-17" ] || fail "$f : Version doit être 2012-10-17"
+  case "$f" in labs/*/iam_policies/*)
+    # La limite exigée à la création d'un utilisateur ou d'un rôle est toujours le plafond commun
+    jq -e '[.. | objects | select(has("iam:PermissionsBoundary")) | ."iam:PermissionsBoundary"]
+           | all(. == "arn:aws:iam::ACCOUNT_ID:policy/Atelier-Plafond")' "$f" >/dev/null \
+      || fail "$f : iam:PermissionsBoundary doit valoir arn:aws:iam::ACCOUNT_ID:policy/Atelier-Plafond" ;;
+  esac
   jq -e '[.Statement[] | has("Sid")] | all' "$f" >/dev/null || fail "$f : chaque instruction doit avoir un Sid"
   jq -e '[.Statement[].Sid // empty] | (length == (unique | length))' "$f" >/dev/null || fail "$f : Sid en double"
   jq -e '[.Statement[].Sid // empty] | all(test("^[A-Za-z0-9]+$"))' "$f" >/dev/null || fail "$f : un Sid n'est pas alphanumérique"
@@ -84,7 +100,7 @@ SH_FILES="$(list '\.sh$')"
 for f in $SH_FILES; do
   bash -n "$f" 2>/dev/null || fail "$f : erreur de syntaxe bash"
   case "$f" in
-    labs/_lib/*) ;;   # bibliothèque sourcée, pas exécutée
+    labs/_lib/*|labs/*/lab.sh) ;;   # bibliothèque et paramètres d'atelier : sourcés, pas exécutés
     *) [ -x "$f" ] || fail "$f : non exécutable (chmod +x)" ;;
   esac
 done
@@ -99,17 +115,25 @@ fi
 
 # ---------------------------------------------------------------------------------------------
 section "5. Structure des ateliers"
-for need in _lib/etudiants.sh _lib/etudiants.exemple.csv; do
+for need in _lib/etudiants.sh _lib/etudiants.exemple.csv _lib/preparer.sh _lib/nettoyer.sh; do
   [ -f "labs/$need" ] || fail "labs/$need : fichier manquant (bibliothèque partagée des scripts)"
 done
+[ -x atelier.sh ] || fail "atelier.sh : point d'entrée manquant ou non exécutable"
 NB_LABS=0
 for d in labs/*/; do
   d="${d%/}"
   [ "$d" = "labs/_lib" ] && continue
   NB_LABS=$((NB_LABS + 1))
-  for need in README.md enonce/enonce.md scripts/preparer-atelier.sh scripts/nettoyer-atelier.sh; do
+  for need in README.md enonce/enonce.md lab.sh; do
     [ -f "$d/$need" ] || fail "$d : fichier manquant : $need"
   done
+  ls "$d"/scripts/*.sh >/dev/null 2>&1 && fail "$d : scripts/ n'est plus utilisé : la logique est dans labs/_lib/, les paramètres dans $d/lab.sh"
+  if [ -f "$d/lab.sh" ]; then
+    # Le nom d'atelier de lab.sh doit correspondre à la politique étudiante : Atelier-<LAB_NAME>-Etudiant.json
+    LN="$(bash -c 'LAB_NAME=""; source "$1" >/dev/null 2>&1; printf "%s" "$LAB_NAME"' _ "$d/lab.sh")"
+    if [[ ! "$LN" =~ ^[A-Za-z0-9]+$ ]]; then fail "$d/lab.sh : LAB_NAME absent ou invalide (lettres et chiffres uniquement)"
+    else [ -f "$d/iam_policies/Atelier-${LN}-Etudiant.json" ] || fail "$d : iam_policies/Atelier-${LN}-Etudiant.json manquant (LAB_NAME=${LN} dans lab.sh)"; fi
+  fi
   [ ! -e "$d/scp" ] || fail "$d : scp/ n'est plus utilisé : les services vont dans organization/scp/SandboxServices.json"
   ls "$d"/iam_policies/*.json >/dev/null 2>&1 || fail "$d : aucune politique étudiante dans iam_policies/"
   case "$d" in
@@ -143,7 +167,7 @@ for f in $(list 'identifiants[^/]*\.csv$'); do fail "$f : fichier d'identifiants
 for f in $(list '(^|/)etudiants[^/]*\.csv$'); do
   case "$f" in */etudiants.exemple.csv) ;; *) fail "$f : liste d'étudiants dans le dépôt (seul etudiants.exemple.csv est versionné)" ;; esac
 done
-TEXT_FILES="$(printf '%s\n' "$FILES" | grep -vE '\.(png|jpg|jpeg|gif|docx|pdf|zip)$' || true)"
+TEXT_FILES="$(printf '%s\n' "$FILES" | grep -vE '\.(png|jpg|jpeg|gif|docx|odt|pdf|zip)$' || true)"
 # Identifiants de compte AWS (12 chiffres), hors exemples
 HITS="$(for f in $TEXT_FILES; do grep -HnE '(^|[^0-9])[0-9]{12}([^0-9]|$)' "$f" 2>/dev/null; done | grep -vE '123456789012|000000000000|111111111111' || true)"
 [ -n "$HITS" ] && while IFS= read -r l; do fail "ID de compte probable : $l"; done <<< "$HITS"

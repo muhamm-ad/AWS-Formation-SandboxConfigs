@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Fonctions partagées par les scripts preparer-atelier.sh : liste des étudiants en CSV (export d'Excel),
+# Fonctions partagées par labs/_lib/preparer.sh : liste des étudiants en CSV (export d'Excel),
 # attribution des espaces etuNN, écriture du CSV d'identifiants.
 # Ce fichier se SOURCE, il ne s'exécute pas :
-#   source "${DIR}/../../_lib/etudiants.sh"
+#   source "${ROOT}/labs/_lib/etudiants.sh"
 # Dépendances : bash ≥ 4.4, awk, sed (GNU), iconv, openssl, aws. CloudShell les a toutes ; en local :
 # docs/execution-locale.md (etu_verifier_outils les contrôle au démarrage).
 #
@@ -43,7 +43,7 @@ declare -gA ETU_DANS_REGISTRE=()   # espaces (etuNN) déjà présents dans le CS
 # Contrôle les outils nécessaires et arrête le script s'il en manque (CloudShell les a tous).
 etu_verifier_outils() {
   local manque=() c
-  for c in aws openssl iconv awk sed; do
+  for c in aws openssl iconv awk sed jq; do
     command -v "$c" >/dev/null 2>&1 || manque+=("$c")
   done
   if [ "${#manque[@]}" -gt 0 ]; then
@@ -69,7 +69,7 @@ etu_lire_options() {
       -*) echo "Option inconnue : $1 (options : --plan, --profil <nom>)" >&2; exit 2 ;;
       *)
         echo "Argument inattendu : $1" >&2
-        echo "Un seul fichier de liste est attendu, en premier : ./preparer-atelier.sh liste.csv [--plan] [--profil <nom>]" >&2
+        echo "Un seul fichier de liste est attendu, en premier : ./atelier.sh preparer <atelier> liste.csv [--plan] [--profil <nom>]" >&2
         exit 2 ;;
     esac
     shift

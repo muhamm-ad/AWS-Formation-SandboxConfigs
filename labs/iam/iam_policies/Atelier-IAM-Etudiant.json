@@ -51,7 +51,7 @@
       ],
       "Condition": {
         "StringEquals": {
-          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-Etudiant",
+          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-Plafond",
           "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}"
         }
       }
@@ -65,7 +65,7 @@
         "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*"
       ],
       "Condition": {
-        "StringEquals": { "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-Etudiant" }
+        "StringEquals": { "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-Plafond" }
       }
     },
     {

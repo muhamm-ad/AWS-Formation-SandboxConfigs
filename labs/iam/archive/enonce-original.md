@@ -44,7 +44,7 @@ TerangaShop est une jeune boutique en ligne dakaroise (entreprise fictive). Elle
 
 **Architecture cible** à la fin de l’atelier :
 
-![Architecture cible : utilisateurs, groupes, politiques et rôle EC2 de TerangaShop](images/architecture-cible.png)
+![Architecture cible : utilisateurs, groupes, politiques et rôle EC2 de TerangaShop](../images/architecture-cible.png)
 
 ## 3. Rappels essentiels
 
@@ -60,7 +60,7 @@ IAM (Identity and Access Management) décide **qui** peut faire **quoi** sur **q
 
 **Comment AWS décide** (version simplifiée, valable pour cet atelier) :
 
-![Logique d’évaluation : refus explicite, puis SCP et RCP, puis autorisation explicite, sinon refus implicite](images/logique-evaluation.png)
+![Logique d’évaluation : refus explicite, puis SCP et RCP, puis autorisation explicite, sinon refus implicite](../images/logique-evaluation.png)
 
 *Dans un compte isolé comme le vôtre, il n’y a pas de SCP ni de RCP (elles viennent d’AWS Organizations) : la deuxième question est donc toujours « oui ».*
 

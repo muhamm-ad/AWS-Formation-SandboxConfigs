@@ -1,6 +1,6 @@
 # Ajouter un atelier (S3, EC2, RDS…)
 
-Un **atelier** = un ensemble de services AWS + un énoncé + une politique étudiante + des scripts.
+Un **atelier** = un ensemble de services AWS + un énoncé + une politique étudiante + un petit fichier de paramètres (`lab.sh`).
 Tout part du gabarit [`labs/_template/`](../labs/_template/README.md), qui reprend le mécanisme d'isolation de l'atelier IAM (espace `etuNN`, balise `atelier-ns`, limite des autorisations). Avant de commencer, lis [`architecture.md`](architecture.md) : les règles ci-dessous en découlent.
 
 ## Cycle de vie d'un atelier
@@ -10,7 +10,7 @@ flowchart TD
     A["make new-lab DIR=s3 NAME=S3<br/>copie le gabarit dans labs/s3/"] --> B["Concevoir<br/>services, garde-fous, énoncé"]
     B --> C["Service nouveau ?<br/>l'ajouter à SandboxServices"]
     B --> D["Écrire la politique étudiante<br/>iam_policies/Atelier-S3-Etudiant.json"]
-    B --> E["Compléter les scripts<br/>et la tag policy partagée"]
+    B --> E["Compléter lab.sh<br/>et la tag policy partagée"]
     B --> F["Rédiger l'énoncé<br/>enonce/enonce.md"]
     C & D & E & F --> G["make check"]
     G -- erreur --> B
@@ -27,7 +27,8 @@ flowchart TD
 | Élément | Convention | Exemple (S3) |
 |---|---|---|
 | Dossier | `labs/<dossier>/` | `labs/s3/` |
-| Politique étudiante = limite | `Atelier-<Nom>-Etudiant` | `Atelier-S3-Etudiant` |
+| Politique étudiante (groupe) | `Atelier-<Nom>-Etudiant` | `Atelier-S3-Etudiant` |
+| Plafond commun (limite de tous les étudiants) | `Atelier-Plafond` : un seul, pour tous les ateliers | `Atelier-Plafond` |
 | Groupe des étudiants | `Atelier-<Nom>-Etudiants` | `Atelier-S3-Etudiants` |
 | Espace d'un étudiant | balise `atelier-ns=etuNN`, ressources nommées `etuNN-*` | `etu07-donnees` |
 | Ressource partagée créée par le prof | `atelier-…` (minuscules) pour les ressources EC2/VPC, `Atelier-…` pour les politiques et groupes IAM | `atelier-ssh` |
@@ -35,7 +36,6 @@ flowchart TD
 > [!IMPORTANT]
 > Les politiques et groupes IAM nommés `Atelier-*` sont **protégés par un** `Deny` **explicite** dans les politiques étudiantes :
 > un étudiant ne peut ni les modifier, ni les supprimer. Garde ce préfixe pour tout ce qui doit rester intouchable.
-> (L'atelier IAM, plus ancien, garde les noms `Atelier-Etudiant` / `Atelier-Etudiants`.)
 
 ## 2. Créer le squelette
 
@@ -75,8 +75,8 @@ pour tous les ateliers et pour le prof. Un `Sid` alphanumérique en anglais par 
 
 ### 3.2 La politique étudiante : `iam_policies/Atelier-<Nom>-Etudiant.json`
 
-Elle joue **deux rôles** : politique du groupe `Atelier-<Nom>-Etudiants` **et** limite des autorisations des étudiants
-(et de tout ce qu'ils créent). Le gabarit contient :
+C'est la politique du groupe `Atelier-<Nom>-Etudiants`. Elle entre aussi dans le **plafond commun** `Atelier-Plafond`, la limite
+des autorisations de tous les étudiants et de tout ce qu'ils créent (voir « Le plafond commun » plus bas). Le gabarit contient :
 
 | Bloc (`Sid`) | À faire |
 |---|---|
@@ -89,9 +89,27 @@ Règles :
 
 - Aucun `Allow` sans lien avec l'espace de l'étudiant (nom `${aws:PrincipalTag/atelier-ns}-*`, balise de la ressource ou de la requête).
 - Création d'une ressource à baliser : exige `aws:RequestTag/atelier-ns` = `${aws:PrincipalTag/atelier-ns}`.
-- Les placeholders `ACCOUNT_ID` et `PROF_USER` sont remplacés par `preparer-atelier.sh` (ne les remplace pas dans le fichier).
-- **Taille < 6 144 caractères** (limite des autorisations, c'est la limite des politiques gérées). `make check` calcule le pire cas.
-- Une limite des autorisations est **unique par identité** : un étudiant n'a qu'une limite à la fois (voir [`architecture.md`](architecture.md#un-atelier-à-la-fois-pour-les-étudiants)).
+- Les placeholders `ACCOUNT_ID` et `PROF_USER` sont remplacés par `atelier.sh preparer` (ne les remplace pas dans le fichier).
+- **Taille < 6 144 caractères** (limite des politiques gérées). `make check` calcule le pire cas, et la taille du plafond fusionné.
+- La limite exigée à la création d'un utilisateur ou d'un rôle (`iam:PermissionsBoundary`) est **toujours** `arn:aws:iam::ACCOUNT_ID:policy/Atelier-Plafond`,
+  jamais la politique de l'atelier : `make check` le contrôle. Le gabarit est déjà écrit ainsi.
+
+#### Le plafond commun (limite des étudiants)
+
+Une limite des autorisations est **unique par identité** : tous les étudiants ont la même, `Atelier-Plafond`, qui est la **fusion des
+politiques de tous les ateliers** (voir [`architecture.md`](architecture.md#plusieurs-ateliers-en-même-temps-le-plafond-commun)).
+Tu n'as rien à écrire : [`labs/_lib/plafond.sh`](../labs/_lib/plafond.sh) la construit et `./atelier.sh preparer` la publie, pour
+tous les ateliers, à chaque lancement. À savoir :
+
+- Seules les instructions `Allow` sont fusionnées. Les `Deny` (`ProtegerLeProfEtLAtelier`…) restent dans ta politique, pour le groupe.
+- Les instructions identiques d'un atelier à l'autre (`IamDansMonEspace`, `CreerAvecLimiteEtEtiquette`…) se réunissent : garde
+  la même écriture que le gabarit pour que la fusion reste petite.
+- **Si `make check` annonce que le plafond fusionné dépasse 6 144 caractères**, écris pour l'atelier le plus gros
+  `iam_policies/Plafond-<Nom>.json` : une version réduite de sa politique (actions regroupées, par exemple `SERVICE:*` sur le
+  même espace), qui remplace sa politique entière dans la fusion. Elle doit **contenir au moins** tous les droits de la politique
+  (sinon les étudiants sont bloqués) et ne viser que l'espace `etuNN-*` : un plafond trop large élargit ce que peuvent faire les
+  utilisateurs créés par les étudiants. Mêmes règles que la politique (`Sid`, ARN, placeholders).
+- `make check` te prévient aussi quand un nouvel atelier tiré du gabarit ferait déborder le plafond.
 
 ### 3.3 La tag policy partagée
 
@@ -102,23 +120,44 @@ compatibles avec `enforced_for` (par exemple `iam:user` et `iam:role` ne le sont
 *Services and resource types that support enforcement* de la documentation AWS Organizations.
 Puis mets à jour la tag policy dans Organizations.
 
-### 3.4 Les scripts : `scripts/`
+### 3.4 Les paramètres de l'atelier : `lab.sh`
 
-- **Paramètres** en tête de chaque script (`LAB_NAME`, Région, noms de politique et de groupe) : déjà renseignés par `new-lab`.
-- `preparer-atelier.sh` : écris `preparer_ressources_atelier()` pour les ressources **partagées** de l'atelier
-(groupe de sécurité, compartiment de ressources, VPC…), de façon **idempotente** (vérifier l'existence avant de créer).
-`REGLAGES_GLOBAUX=1` applique la politique de mots de passe et l'analyseur d'accès : à faire une fois pour le compte
-(l'atelier IAM les fait déjà).
-- `nettoyer-atelier.sh` : écris `nettoyer_ressources_atelier()` pour les ressources propres à l'atelier (bases, snapshots,
-files…), **avant** le nettoyage générique. Filtre par balise `atelier-ns` ou préfixe `etuNN-`, jamais autrement. Utilise
-`run <commande>` pour respecter la simulation.
-- La lecture de la liste (CSV `nom;prenom`), l'attribution des espaces `etuNN` et l'écriture de `identifiants.csv` sont dans
-[`labs/_lib/etudiants.sh`](../labs/_lib/etudiants.sh), **partagé** par tous les ateliers : ne le copie pas dans l'atelier.
-Un étudiant garde son espace d'un atelier à l'autre (il est noté dans `identifiants.csv`) ; un étudiant déjà créé par un autre
-atelier reçoit la limite et le groupe de ce nouvel atelier, sans nouveau mot de passe.
-- Les options `--plan` et `--profil <nom>`, le contrôle des outils et l'affichage de l'identité AWS viennent aussi de `_lib` : les scripts
-se lancent donc en local comme dans CloudShell ([`execution-locale.md`](execution-locale.md)). Garde `--profil` dans `nettoyer-atelier.sh`.
-- Le nettoyage supprime **tout** ce qui commence par `etuNN-`, tous ateliers confondus.
+La logique de préparation et de nettoyage est **commune à tous les ateliers** : [`atelier.sh`](../atelier.sh) lit le
+`lab.sh` de l'atelier, puis lance [`labs/_lib/preparer.sh`](../labs/_lib/preparer.sh) ou
+[`labs/_lib/nettoyer.sh`](../labs/_lib/nettoyer.sh). Ne copie pas cette logique dans l'atelier : un correctif s'applique
+alors à tous les ateliers à la fois.
+
+```bash
+PROF_USER=prof-<prénom> ./atelier.sh preparer s3 ~/etudiants.csv --plan   # contrôle la liste, ne crée rien
+PROF_USER=prof-<prénom> ./atelier.sh preparer s3 ~/etudiants.csv
+./atelier.sh nettoyer s3                                                  # simulation, puis --go
+./atelier.sh liste                                                        # ateliers disponibles
+```
+
+`lab.sh` est **sourcé**, jamais exécuté. Il contient :
+
+- **Paramètres** (renseignés par `new-lab`) : `LAB_NAME` (nom AWS : politique `Atelier-<Nom>-Etudiant`, groupe
+`Atelier-<Nom>-Etudiants`, et nom du fichier de politique), `REGION` (Région de travail) et `REGIONS` (Régions parcourues par le
+nettoyage). `make check` vérifie que `iam_policies/Atelier-<LAB_NAME>-Etudiant.json` existe.
+- `lab_preparer_ressources()` (facultatif) : les ressources **partagées** de l'atelier (groupe de sécurité, compartiment de
+ressources, VPC…), de façon **idempotente** (vérifier l'existence avant de créer). Supprime la fonction si l'atelier n'en a pas.
+- `lab_nettoyer_ressources()` (facultatif) : les ressources propres à l'atelier (bases, snapshots, files…), supprimées **avant**
+le nettoyage générique. Filtre par balise `atelier-ns` ou préfixe `etuNN-`, jamais autrement. Utilise `run <commande>` pour
+respecter la simulation.
+- `REGLAGES_GLOBAUX=1` (facultatif) : applique la politique de mots de passe et l'analyseur d'accès, à faire une fois pour le
+compte (l'atelier IAM les applique à chaque préparation). On peut aussi le passer en ligne de commande.
+
+Ce que la logique commune fournit à tous les ateliers :
+
+- La lecture de la liste (CSV `nom;prenom`), l'attribution des espaces `etuNN` et l'écriture de `identifiants.csv`
+([`labs/_lib/etudiants.sh`](../labs/_lib/etudiants.sh)). Un étudiant garde son espace d'un atelier à l'autre (il est noté dans
+`identifiants.csv`) ; un étudiant déjà créé par un autre atelier reçoit le plafond commun et le groupe de ce nouvel atelier, sans
+nouveau mot de passe. Les droits des ateliers se cumulent (un groupe par atelier).
+- Les options `--plan` (préparer), `--go` et `--tout` (nettoyer) et `--profil <nom>` : les mêmes commandes se lancent en local
+comme dans CloudShell ([`execution-locale.md`](execution-locale.md)). Le contrôle des outils et l'affichage de l'identité AWS
+y sont aussi.
+- Le nettoyage supprime **tout** ce qui commence par `etuNN-`, tous ateliers confondus, et garde les comptes des étudiants
+membres d'un groupe `Atelier-<Nom>-Etudiants`.
 
 ### 3.5 L'énoncé : `enonce/enonce.md`
 
@@ -139,8 +178,7 @@ Modèle : [`labs/iam/README.md`](../labs/iam/README.md).
 |---|---|---|
 | `README.md` | `labs/<dossier>/README.md` | Compléter |
 | `iam_policies/Atelier-XXX-Etudiant.json` | `iam_policies/Atelier-<Nom>-Etudiant.json` | Adapter (§ 3.2) |
-| `scripts/preparer-atelier.sh` | idem | Compléter le hook |
-| `scripts/nettoyer-atelier.sh` | idem | Compléter le hook |
+| `lab.sh` | idem | Vérifier `LAB_NAME` ; compléter les fonctions si besoin |
 | `enonce/enonce.md` | idem | Rédiger |
 | — | `organization/scp/SandboxServices.json` | Ajouter le service s'il est nouveau (§ 3.1) |
 | — | `organization/tag-policies/AtelierTags.json` | Ajouter les types de ressources |
@@ -160,7 +198,7 @@ make validate-aws     # optionnel : IAM Access Analyzer (identifiants AWS requis
 
 - [ ] `make check` et `make test` sont verts.
 - [ ] `SandboxServices` est à jour dans Organizations (service ajouté, le cas échéant) ; le compte reste accessible (`OrganizationAccountAccessRole`, `prof-<prénom>`).
-- [ ] `preparer-atelier.sh` s'exécute deux fois de suite sans erreur (idempotence).
+- [ ] `./atelier.sh preparer <dossier> liste.csv` s'exécute deux fois de suite sans erreur (idempotence).
 - [ ] Le faux étudiant se connecte, change son mot de passe, voit sa limite et sa balise.
 - [ ] L'**énoncé est déroulé en entier** avec ce compte : chaque action « Autorisé » fonctionne, chaque action « Refusé »
   ```
@@ -170,7 +208,7 @@ make validate-aws     # optionnel : IAM Access Analyzer (identifiants AWS requis
 - [ ] Si les étudiants créent des identités : la création **sans limite ou sans balise est refusée**.
 - [ ] **Protection du prof** : un étudiant ne peut modifier ni `prof-<prénom>`, ni `OrganizationAccountAccessRole`, ni `Atelier-`*.
 - [ ] **Coût** : les ressources facturables sont plafonnées (type, taille) et résiliables ; le budget alerte.
-- [ ] `nettoyer-atelier.sh` : la simulation liste ce qu'il faut ; avec `--go`, il ne reste rien en `etuNN-*`
+- [ ] `./atelier.sh nettoyer <dossier>` : la simulation liste ce qu'il faut ; avec `--go`, il ne reste rien en `etuNN-*`
   ```
   (EC2, S3, IAM, ressources propres à l'atelier) ; relancé, il ne trouve plus rien.
   ```

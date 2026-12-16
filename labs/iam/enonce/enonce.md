@@ -23,7 +23,7 @@
 >
 > Vous ne pouvez créer, modifier ou supprimer que ce dont le nom commence par `etuNN-` : utilisateurs, groupes, politiques, rôles, compartiments S3, dispositifs MFA. Les ressources des autres étudiants et celles de l’enseignant vous sont interdites.
 >
-> À chaque création d’un **utilisateur** ou d’un **rôle**, posez la limite des autorisations `Atelier-Etudiant` et la balise `atelier-ns` = votre espace. Sans elles, AWS refuse la création. C’est voulu : la question 9 vous demandera pourquoi.
+> À chaque création d’un **utilisateur** ou d’un **rôle**, posez la limite des autorisations `Atelier-Plafond` et la balise `atelier-ns` = votre espace. Sans elles, AWS refuse la création. C’est voulu : la question 9 vous demandera pourquoi.
 >
 > Pour alléger les tableaux, awa, moussa et khady désignent vos utilisateurs `etuNN-awa`, `etuNN-moussa` et `etuNN-khady`.
 
@@ -53,7 +53,7 @@ TerangaShop est une jeune boutique en ligne dakaroise (entreprise fictive). Elle
 
 **Architecture cible** à la fin de l’atelier :
 
-![Architecture cible : utilisateurs, groupes, politiques et rôle EC2 de TerangaShop](images/architecture-cible.png)
+![Architecture cible : utilisateurs, groupes, politiques et rôle EC2 de TerangaShop](../images/architecture-cible.png)
 
 ## 3. Rappels essentiels
 
@@ -70,7 +70,7 @@ IAM (Identity and Access Management) décide **qui** peut faire **quoi** sur **q
 
 **Comment AWS décide** (version simplifiée, valable pour cet atelier) :
 
-![Logique d’évaluation : refus explicite, puis SCP et RCP, puis autorisation explicite, sinon refus implicite](images/logique-evaluation.png)
+![Logique d’évaluation : refus explicite, puis SCP et RCP, puis autorisation explicite, sinon refus implicite](../images/logique-evaluation.png)
 
 *Le compte de l’atelier fait partie d’une organisation AWS Organizations : l’enseignant y applique des SCP (par exemple, seule la Région Europe (Paris) est autorisée). Pour les actions de l’atelier, la deuxième question est donc « oui ». Une vérification s’y ajoute : la limite des autorisations, qui plafonne vos droits et ceux des utilisateurs que vous créez.*
 
@@ -80,13 +80,13 @@ IAM (Identity and Access Management) décide **qui** peut faire **quoi** sur **q
 
 1. Ouvrez l’**URL de connexion** donnée par l’enseignant (de la forme `https://<ID-du-compte>.signin.aws.amazon.com/console`) et connectez-vous avec `etuNN-<prénomnom>` et le mot de passe temporaire.
 2. Choisissez votre nouveau mot de passe. La politique du compte exige au moins **14 caractères**, avec majuscule, minuscule, chiffre et caractère spécial.
-3. **IAM** → **Utilisateurs** → `etuNN-<prénomnom>`. Repérez la **limite des autorisations** `Atelier-Etudiant` et la **balise** `atelier-ns`, dont la valeur est votre espace.
+3. **IAM** → **Utilisateurs** → `etuNN-<prénomnom>`. Repérez la **limite des autorisations** `Atelier-Plafond` et la **balise** `atelier-ns`, dont la valeur est votre espace.
 4. Recommandé : onglet **Informations d’identification de sécurité** → **Attribuer un dispositif MFA**, nom `etuNN-<prénomnom>-mfa` (même méthode qu’à la partie F).
 
 > [!IMPORTANT]
 > **Point de contrôle**
 >
-> La page de votre utilisateur affiche la limite des autorisations `Atelier-Etudiant` et la balise `atelier-ns`.
+> La page de votre utilisateur affiche la limite des autorisations `Atelier-Plafond` et la balise `atelier-ns`.
 
 📸 **CAPTURE** — *La page de votre utilisateur, avec sa limite et sa balise (masquez l’identifiant du compte).*
 
@@ -129,7 +129,7 @@ Créez les deux groupes suivants, comme à l’étape A.2, en préfixant leur no
 1. **Utilisateurs** → **Créer un utilisateur** → nom `etuNN-awa`.
 2. Cochez l’accès à la console, choisissez **Je souhaite créer un utilisateur IAM**, puis **Mot de passe généré automatiquement**.
 3. Laissez cochée l’option **Les utilisateurs doivent créer un nouveau mot de passe lors de la prochaine connexion**. → **Suivant**.
-4. **Ajouter un utilisateur au groupe** → cochez `etuNN-Developpeurs`. Plus bas sur la même page, dépliez **Définir une limite des autorisations** → **Utiliser une limite des autorisations** → cochez `Atelier-Etudiant` → **Suivant**.
+4. **Ajouter un utilisateur au groupe** → cochez `etuNN-Developpeurs`. Plus bas sur la même page, dépliez **Définir une limite des autorisations** → **Utiliser une limite des autorisations** → cochez `Atelier-Plafond` → **Suivant**.
 5. Page de vérification → **Balises** → **Ajouter une nouvelle balise** : clé `atelier-ns`, valeur votre espace (par exemple `etu07`) → **Créer un utilisateur**.
 6. Sur la page finale, **téléchargez le fichier .csv** ou notez le mot de passe : il ne sera plus affiché.
 7. Recommencez pour `etuNN-khady`, dans le groupe `etuNN-Auditeurs`, avec la même limite et la même balise.
@@ -283,7 +283,7 @@ Objectif : permettre à un programme qui tourne sur un serveur EC2 de lire S3, *
 #### H.1 Créer le rôle
 
 1. **IAM** → **Rôles** → **Créer un rôle**. Type d’entité de confiance : **Service AWS**. Cas d’utilisation : **EC2** → **Suivant**.
-2. Cochez la politique `AmazonS3ReadOnlyAccess`. Plus bas, dépliez **Définir une limite des autorisations** et choisissez `Atelier-Etudiant` → **Suivant**.
+2. Cochez la politique `AmazonS3ReadOnlyAccess`. Plus bas, dépliez **Définir une limite des autorisations** et choisissez `Atelier-Plafond` → **Suivant**.
 3. Nom du rôle : `etuNN-ec2-lecture-s3`. Section **Balises** : ajoutez `atelier-ns` = votre espace. Avant de valider, lisez la **politique d’approbation** affichée : elle autorise le service `ec2.amazonaws.com` à exécuter `sts:AssumeRole`. → **Créer un rôle**.
 
 #### H.2 Lancer une instance avec ce rôle
@@ -403,7 +403,7 @@ Répondez dans votre compte-rendu, en quelques lignes par question.
 6. Pourquoi la politique de la partie G contient-elle deux ARN différents pour le même compartiment ?
 7. D’où viennent les identifiants utilisés par la CLI sur l’instance EC2 de la partie H ? Pourquoi est-ce plus sûr qu’une clé d’accès ?
 8. TerangaShop passe à 200 employés et 5 comptes AWS. Que changeriez-vous à l’organisation mise en place aujourd’hui ?
-9. Pour créer un utilisateur ou un rôle, vous deviez poser la limite des autorisations `Atelier-Etudiant` et la balise `atelier-ns`. Pourquoi l’enseignant impose-t-il cette règle ? Que pourriez-vous faire sans elle, à partir des groupes que vous avez créés ?
+9. Pour créer un utilisateur ou un rôle, vous deviez poser la limite des autorisations `Atelier-Plafond` et la balise `atelier-ns`. Pourquoi l’enseignant impose-t-il cette règle ? Que pourriez-vous faire sans elle, à partir des groupes que vous avez créés ?
 
 ## Annexe — Équivalents en ligne de commande
 
@@ -422,7 +422,7 @@ aws iam attach-group-policy --group-name etuNN-Auditeurs \
 
 # Partie C : utilisateurs
 aws iam create-user --user-name etuNN-awa \
-  --permissions-boundary arn:aws:iam::<ID-du-compte>:policy/Atelier-Etudiant \
+  --permissions-boundary arn:aws:iam::<ID-du-compte>:policy/Atelier-Plafond \
   --tags Key=atelier-ns,Value=etuNN
 aws iam add-user-to-group --user-name etuNN-awa --group-name etuNN-Developpeurs
 aws iam create-login-profile --user-name etuNN-awa \
@@ -441,7 +441,7 @@ aws iam attach-group-policy --group-name etuNN-Developpeurs \
 # Partie H : rôle et profil d'instance
 aws iam create-role --role-name etuNN-ec2-lecture-s3 \
   --assume-role-policy-document file://trust.json \
-  --permissions-boundary arn:aws:iam::<ID-du-compte>:policy/Atelier-Etudiant \
+  --permissions-boundary arn:aws:iam::<ID-du-compte>:policy/Atelier-Plafond \
   --tags Key=atelier-ns,Value=etuNN
 aws iam attach-role-policy --role-name etuNN-ec2-lecture-s3 \
   --policy-arn arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess

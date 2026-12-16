@@ -2,9 +2,10 @@
 # Tests des scripts SANS compte AWS : `make test` (ou tools/test-scripts.sh).
 # Un faux `aws` (placé en tête du PATH) journalise les appels et simule les utilisateurs IAM.
 # Couvre : lecture de la liste CSV (formats Excel), attribution stable des espaces etuNN, erreurs,
-# identifiants.csv, scripts préparer-atelier.sh (atelier IAM, atelier généré depuis le gabarit, 2e atelier).
-# Couvre aussi l'exécution locale (--profil, outils manquants, identifiants absents).
-# Dépendances : bash ≥ 4.4, awk, sed (GNU), iconv, openssl.
+# identifiants.csv, atelier.sh preparer (atelier IAM, atelier généré depuis le gabarit, 2e atelier) et nettoyer.
+# Couvre aussi l'exécution locale (--profil, outils manquants, identifiants absents) et les arguments d'atelier.sh.
+# Couvre enfin le plafond commun (labs/_lib/plafond.sh) : fusion des politiques d'ateliers, taille, limite des étudiants.
+# Dépendances : bash ≥ 4.4, awk, sed (GNU), iconv, openssl, jq.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 ROOT="$PWD"
@@ -37,10 +38,19 @@ case "$1 $2" in
   "iam get-user")      u="$(arg --user-name "$@")"; [ "$u" = prof-demo ] || grep -qx "$u" "$S/users" || rc=1 ;;
   "iam create-user")   arg --user-name "$@" >> "$S/users" ;;
   "iam list-users")    tr '\n' '\t' < "$S/users"; echo ;;
-  "iam get-policy")    [ -f "$S/policy" ] || rc=1 ;;
-  "iam create-policy") touch "$S/policy" ;;
-  "iam get-group")     [ -f "$S/group" ] || rc=1 ;;
-  "iam create-group")  touch "$S/group" ;;
+  "iam get-policy")    p="$(arg --policy-arn "$@")"; [ -f "$S/policy-${p##*/}" ] || rc=1 ;;
+  "iam create-policy") n="$(arg --policy-name "$@")"; touch "$S/policy-$n"; cp "$(arg --policy-document "$@" | sed s#^file://##)" "$S/doc-$n" ;;
+  "iam create-policy-version") a="$(arg --policy-arn "$@")"; cp "$(arg --policy-document "$@" | sed s#^file://##)" "$S/doc-${a##*/}" ;;
+  "iam list-groups")   for f in "$S"/group-*; do [ -e "$f" ] && printf '%s\t' "${f##*/group-}"; done; echo ;;
+  "iam get-group")     g="$(arg --group-name "$@")"; [ -f "$S/group-$g" ] || rc=1
+                       case "$*" in *"Users[]"*) [ -f "$S/membres-$g" ] && cat "$S/membres-$g" ;; esac ;;
+  "iam create-group")  touch "$S/group-$(arg --group-name "$@")" ;;
+  "iam list-entities-for-policy")
+    case "$*" in
+      *length*)       if [ -f "$S/reste" ]; then cat "$S/reste"; else echo 0; fi ;;
+      *PolicyUsers*)  [ -f "$S/limite-users" ] && cat "$S/limite-users" ;;
+      *PolicyRoles*)  [ -f "$S/limite-roles" ] && cat "$S/limite-roles" ;;
+    esac ;;
   "iam list-policy-versions") case "$*" in *"length(Versions)"*) echo 1 ;; esac ;;
   "ec2 describe-vpcs") echo vpc-1 ;;
   "ec2 describe-security-groups") if [ -f "$S/sg" ]; then echo sg-1; else echo None; fi ;;
@@ -148,18 +158,22 @@ etu07-nzoelasow
   etu_utilisateur etu07 "N'"'"'Zoé-La" Sow; etu_utilisateur etu09 "$(printf "a%.0s" $(seq 1 40))" "$(printf "b%.0s" $(seq 1 40))" | tr -d "\n" | wc -c' _ "$LIB")"
 
 # ── 3. Atelier IAM de bout en bout ────────────────────────────────────────────────────────────────
-section "3. labs/iam/scripts/preparer-atelier.sh (faux aws)"
+section "3. atelier.sh preparer iam (faux aws)"
 W="$TMP/classe"; mkdir -p "$W"; cp "$ROOT/labs/_lib/etudiants.exemple.csv" "$W/etudiants.csv"
 nouvel_etat iam
-iam() { PROF_USER=prof-demo "$ROOT/labs/iam/scripts/preparer-atelier.sh" "$@"; }
+iam() { PROF_USER=prof-demo "$ROOT/atelier.sh" preparer iam "$@"; }
 
 iam "$W/etudiants.csv" --plan > "$TMP/plan.txt" 2>&1
 eq "--plan : aucune création, aucun fichier" "0 non" "$(appels 'iam create-') $([ -e "$W/identifiants.csv" ] && echo oui || echo non)"
 grep -q 'etu05 .*Ba .*Marie Claire .*etu05-marieclaireba' "$TMP/plan.txt" && pass "--plan affiche le tableau (espace, nom, prénom, utilisateur)" || fail "--plan affiche le tableau (espace, nom, prénom, utilisateur)"
+grep -qE "Plafond Atelier-Plafond : [0-9]+ / 6144 caractères" "$TMP/plan.txt" && pass "--plan affiche la taille du plafond fusionné" || fail "--plan affiche la taille du plafond fusionné"
 
 iam "$W/etudiants.csv" > "$TMP/run1.txt" 2>&1
 eq "5 utilisateurs créés, 5 mots de passe" "5 5" "$(appels 'iam create-user') $(appels 'iam create-login-profile')"
-eq "utilisateurs créés avec balise et limite" "5" "$(grep 'iam create-user' "$FAKE_STATE/calls.log" | grep -c -- '--permissions-boundary arn:aws:iam::123456789012:policy/Atelier-Etudiant .*Key=atelier-ns,Value=etu0')"
+eq "atelier IAM (lab.sh) : groupe de sécurité partagé, mots de passe et analyseur appliqués une fois" "1 1 1" "$(appels 'ec2 create-security-group') $(appels 'iam update-account-password-policy') $(appels 'accessanalyzer create-analyzer')"
+eq "utilisateurs créés avec balise et plafond commun" "5" "$(grep 'iam create-user' "$FAKE_STATE/calls.log" | grep -c -- '--permissions-boundary arn:aws:iam::123456789012:policy/Atelier-Plafond .*Key=atelier-ns,Value=etu0')"
+eq "plafond commun et politique de l'atelier créés une fois chacun, politique attachée au groupe" "1 1 1" "$(appels 'iam create-policy --policy-name Atelier-Plafond ') $(appels 'iam create-policy --policy-name Atelier-IAM-Etudiant ') $(appels 'attach-group-policy --group-name Atelier-IAM-Etudiants --policy-arn .*policy/Atelier-IAM-Etudiant$')"
+eq "aucune limite d'étudiant n'est la politique de l'atelier" "0" "$(grep -- 'permissions-boundary' "$FAKE_STATE/calls.log" | grep -vc 'policy/Atelier-Plafond' || true)"
 eq "identifiants.csv : BOM UTF-8" "efbbbf" "$(head -c3 "$W/identifiants.csv" | od -An -tx1 | tr -d ' \n')"
 eq "identifiants.csv : en-tête" "etu;nom;prenom;utilisateur;mot_de_passe_temporaire;url_connexion" "$(sed -n '1s/^\xEF\xBB\xBF//p' "$W/identifiants.csv")"
 eq "identifiants.csv : etu, nom, prénom, utilisateur en tête de ligne" "etu01;Ndiaye;Fatou;etu01-fatoundiaye
@@ -172,6 +186,7 @@ eq "aucun mot de passe affiché à l'écran" "0" "$(grep -c "$(awk -F';' 'NR==2{
 cp "$W/identifiants.csv" "$TMP/avant.csv"
 iam "$W/etudiants.csv" > /dev/null 2>&1
 eq "relance : rien de recréé, identifiants.csv inchangé" "5 0" "$(appels 'iam create-user') $(diff -q "$W/identifiants.csv" "$TMP/avant.csv" >/dev/null && echo 0 || echo 1)"
+eq "relance : plafond et groupe de l'atelier réappliqués aux 5 étudiants existants" "5 10" "$(appels 'put-user-permissions-boundary.*policy/Atelier-Plafond$') $(appels 'add-user-to-group.*Atelier-IAM-Etudiants')"
 
 printf 'nom;prenom\nBa;Marie Claire\nNew;Zoé\nFall;Cheikh\nSow;Aïssatou\nDiallo;Moussa\nNdiaye;Fatou\n' > "$W/etudiants.csv"
 iam "$W/etudiants.csv" > /dev/null 2>&1
@@ -187,18 +202,44 @@ iam "$W/etudiants.csv" > /dev/null 2>&1
 eq "remède : colonne etu → aucun doublon, registre reconstitué sans mot de passe" "6 7 6" "$(appels 'iam create-user') $(wc -l < "$W/identifiants.csv" | tr -d ' ') $(awk -F';' 'NR>1 && $5==""' "$W/identifiants.csv" | wc -l | tr -d ' ')"
 
 # ── 4. Atelier généré depuis le gabarit (+ 2e atelier, même classe) ───────────────────────────────
-section "4. make new-lab + scripts d'un deuxième atelier (faux aws)"
+section "4. make new-lab + atelier.sh d'un deuxième atelier (faux aws)"
 R="$TMP/depot"; mkdir -p "$R"
 tar -C "$ROOT" --exclude=.git -cf - . | tar -C "$R" -xf -
 ( cd "$R" && tools/nouvel-atelier.sh s3 S3 >/dev/null 2>&1 ) && pass "tools/nouvel-atelier.sh s3 S3" || fail "tools/nouvel-atelier.sh s3 S3"
+eq "lab.sh généré : LAB_NAME du nouvel atelier, aucun jeton XXX" "1 0" "$(grep -c '^LAB_NAME="S3"' "$R/labs/s3/lab.sh") $(grep -c 'XXX' "$R/labs/s3/lab.sh" || true)"
+# fonctions propres à l'atelier : deux marqueurs pour vérifier qu'elles sont appelées
+printf '%s\n' 'lab_preparer_ressources() { echo MARQUEUR-PREPARER-S3; }' 'lab_nettoyer_ressources() { echo MARQUEUR-NETTOYER-S3; }' >> "$R/labs/s3/lab.sh"
 nouvel_etat s3
 printf 'nom;prenom\nNdiaye;Fatou\nDiallo;Moussa\n' > "$W/etudiants.csv"
 cp "$W/identifiants.csv" "$TMP/avant.csv"
 printf 'etu01-fatoundiaye\netu02-moussadiallo\n' > "$FAKE_STATE/users"   # les étudiants existent déjà (créés par l'atelier IAM)
-if PROF_USER=prof-demo "$R/labs/s3/scripts/preparer-atelier.sh" "$W/etudiants.csv" > "$TMP/s3.txt" 2>&1; then pass "labs/s3/scripts/preparer-atelier.sh s'exécute"
-else fail "labs/s3/scripts/preparer-atelier.sh s'exécute"; sed 's/^/      /' "$TMP/s3.txt"; fi
+if PROF_USER=prof-demo "$R/atelier.sh" preparer s3 "$W/etudiants.csv" > "$TMP/s3.txt" 2>&1; then pass "atelier.sh preparer s3 s'exécute"
+else fail "atelier.sh preparer s3 s'exécute"; sed 's/^/      /' "$TMP/s3.txt"; fi
+grep -q MARQUEUR-PREPARER-S3 "$TMP/s3.txt" && pass "la fonction lab_preparer_ressources de l'atelier est appelée" || fail "la fonction lab_preparer_ressources de l'atelier est appelée"
+"$R/atelier.sh" nettoyer s3 > "$TMP/s3-nett.txt" 2>&1
+grep -q MARQUEUR-NETTOYER-S3 "$TMP/s3-nett.txt" && pass "la fonction lab_nettoyer_ressources de l'atelier est appelée" || fail "la fonction lab_nettoyer_ressources de l'atelier est appelée"
 eq "politique « Atelier-S3-Etudiant » créée une fois, groupe « Atelier-S3-Etudiants »" "1 1" "$(appels 'iam create-policy --policy-name Atelier-S3-Etudiant ') $(appels 'iam create-group --group-name Atelier-S3-Etudiants')"
-eq "étudiants existants : nouvelle limite + groupe, pas de nouveau compte, identifiants.csv intact" "2 2 0 0" "$(appels 'put-user-permissions-boundary.*Atelier-S3-Etudiant') $(appels 'add-user-to-group.*Atelier-S3-Etudiants') $(appels 'iam create-user') $(diff -q "$W/identifiants.csv" "$TMP/avant.csv" >/dev/null && echo 0 || echo 1)"
+eq "étudiants existants : plafond + groupe de l'atelier, pas de nouveau compte, identifiants.csv intact" "2 2 0 0" "$(appels 'put-user-permissions-boundary.*policy/Atelier-Plafond$') $(appels 'add-user-to-group.*Atelier-S3-Etudiants') $(appels 'iam create-user') $(diff -q "$W/identifiants.csv" "$TMP/avant.csv" >/dev/null && echo 0 || echo 1)"
+
+eq "plafond commun et politique de l'atelier créés une fois chacun, politique attachée au groupe" "1 1 1" "$(appels 'iam create-policy --policy-name Atelier-Plafond ') $(appels 'iam create-policy --policy-name Atelier-S3-Etudiant ') $(appels 'attach-group-policy --group-name Atelier-S3-Etudiants --policy-arn .*policy/Atelier-S3-Etudiant$')"
+eq "aucune limite d'étudiant n'est la politique de l'atelier" "0" "$(grep -- 'permissions-boundary' "$FAKE_STATE/calls.log" | grep -vc 'policy/Atelier-Plafond' || true)"
+PD="$FAKE_STATE/doc-Atelier-Plafond"
+eq "plafond publié : les instructions des deux ateliers (IAM et S3)" "true true" "$(jq -r '[.Statement[].Sid] | "\(index("S3MesCompartiments") != null) \(index("ServiceS3DansMonEspace") != null)"' "$PD")"
+eq "plafond publié : aucun Deny, aucun placeholder" "0 0" "$(jq '[.Statement[] | select(.Effect == "Deny")] | length' "$PD") $(grep -c 'ACCOUNT_ID\|PROF_USER' "$PD" || true)"
+eq "plafond publié : la limite exigée à la création est le plafond lui-même" "arn:aws:iam::123456789012:policy/Atelier-Plafond" "$(jq -r '[.. | objects | select(has("iam:PermissionsBoundary")) | ."iam:PermissionsBoundary"] | unique | .[]' "$PD")"
+
+# plafond trop grand : l'atelier le plus gros fait déborder la fusion, rien n'est créé
+mkdir -p "$R/labs/gros/iam_policies"
+printf 'LAB_NAME="Gros"\n' > "$R/labs/gros/lab.sh"
+jq -n '{Version: "2012-10-17", Statement: [{Sid: "Enorme", Effect: "Allow", Action: [range(0; 600) | "s3:Action\(.)ZZZZZZZZZZZZ"], Resource: "*"}]}' > "$R/labs/gros/iam_policies/Atelier-Gros-Etudiant.json"
+nouvel_etat gros
+printf 'etu01-fatoundiaye\netu02-moussadiallo\n' > "$FAKE_STATE/users"
+out="$(PROF_USER=prof-demo "$R/atelier.sh" preparer s3 "$W/etudiants.csv" 2>&1)"; rc=$?
+eq "plafond trop grand : refusé" "1" "$rc"
+if grep -q "dépasse la limite AWS" <<< "$out" && grep -q "Atelier-Gros-Etudiant.json" <<< "$out" && grep -q "Plafond-<Nom>.json" <<< "$out"; then
+  pass "… avec la taille de chaque source et la marche à suivre"; else fail "… avec la taille de chaque source et la marche à suivre"; fi
+eq "… et rien n'a été créé" "0" "$(appels 'iam create-')"
+rm -rf "$R/labs/gros"
 
 # ── 5. Exécution locale (AWS CLI) ─────────────────────────────────────────────────────────────────
 section "5. Exécution locale : --profil, outils, identifiants"
@@ -215,23 +256,84 @@ ko "fichier en trop refusé avec un message explicite (preparer)" "Argument inat
 ko "--profil sans nom refusé (preparer)" "demande un nom de profil" iam "$W/etudiants.csv" --profil
 
 nouvel_etat nettoyage
-NETT="$ROOT/labs/iam/scripts/nettoyer-atelier.sh"
-if "$NETT" --profil sandbox > "$TMP/nett.txt" 2>&1; then pass "nettoyer-atelier.sh --profil sandbox (simulation)"; else fail "nettoyer-atelier.sh --profil sandbox (simulation)"; fi
+nett() { "$ROOT/atelier.sh" nettoyer iam "$@"; }
+if nett --profil sandbox > "$TMP/nett.txt" 2>&1; then pass "atelier.sh nettoyer iam --profil sandbox (simulation)"; else fail "atelier.sh nettoyer iam --profil sandbox (simulation)"; fi
 eq "nettoyage : profil utilisé partout, rien supprimé en simulation" "profil=sandbox 0" "$(sort -u "$FAKE_STATE/profils.log") $(grep -cE 'delete-|terminate-|s3 rb' "$FAKE_STATE/calls.log" || true)"
-ko "fichier en trop refusé (nettoyer)" "Argument inattendu : liste.csv" "$NETT" liste.csv
-ko "option inconnue refusée (nettoyer, évite une faute de frappe sur --go)" "Option inconnue : --got" "$NETT" --got
+ko "fichier en trop refusé (nettoyer)" "Argument inattendu : liste.csv" nett liste.csv
+ko "option inconnue refusée (nettoyer, évite une faute de frappe sur --go)" "Option inconnue : --got" nett --got
+
+nouvel_etat garde
+ko "nettoyage --go sans groupe des étudiants : refusé (leurs comptes seraient supprimés)" "Aucun groupe Atelier-<Nom>-Etudiants" nett --go
+eq "… et rien n'a été supprimé" "0" "$(grep -cE 'delete-|terminate-|s3 rb' "$FAKE_STATE/calls.log" || true)"
 
 export FAKE_SANS_IDENTITE=1
 ko "identifiants absents : message clair (preparer)" "Identifiants AWS absents ou expirés" iam "$W/etudiants.csv" --plan
-ko "identifiants absents : message clair (nettoyer)" "Identifiants AWS absents ou expirés" "$NETT"
+ko "identifiants absents : message clair (nettoyer)" "Identifiants AWS absents ou expirés" nett
 unset FAKE_SANS_IDENTITE
 
-SO="$TMP/sans-openssl"; mkdir -p "$SO"; for c in aws awk sed iconv; do ln -s "$(command -v "$c")" "$SO/$c"; done
+SO="$TMP/sans-openssl"; mkdir -p "$SO"; for c in aws awk sed iconv jq; do ln -s "$(command -v "$c")" "$SO/$c"; done
 ko "outil manquant (openssl) signalé" "Outils manquants : openssl" env PATH="$SO" "$BASH" -c 'source "$1"; etu_verifier_outils' _ "$LIB"
-SB="$TMP/sed-bsd"; mkdir -p "$SB"; for c in aws awk iconv openssl; do ln -s "$(command -v "$c")" "$SB/$c"; done
+SB="$TMP/sed-bsd"; mkdir -p "$SB"; for c in aws awk iconv openssl jq; do ln -s "$(command -v "$c")" "$SB/$c"; done
 printf '#!/bin/sh\nexit 1\n' > "$SB/sed"; chmod +x "$SB/sed"
 ko "sed non GNU (macOS) signalé" "GNU sed est requis" env PATH="$SB" "$BASH" -c 'source "$1"; etu_verifier_outils' _ "$LIB"
+SJ="$TMP/sans-jq"; mkdir -p "$SJ"; for c in aws awk sed iconv openssl; do ln -s "$(command -v "$c")" "$SJ/$c"; done
+ko "outil manquant (jq) signalé" "Outils manquants : jq" env PATH="$SJ" "$BASH" -c 'source "$1"; etu_verifier_outils' _ "$LIB"
 if bash -c 'source "$1"; etu_verifier_outils' _ "$LIB" >/dev/null 2>&1; then pass "outils présents : aucun message"; else fail "outils présents : aucun message"; fi
+
+# ── 6. Point d'entrée atelier.sh ──────────────────────────────────────────────────────────────────
+section "6. atelier.sh : arguments, ateliers disponibles, étudiants conservés par le nettoyage"
+ATL="$ROOT/atelier.sh"
+ko "action inconnue refusée" "Action inconnue : preparr" "$ATL" preparr iam
+ko "nom d'atelier manquant" "Il manque le nom de l'atelier" "$ATL" preparer
+ko "atelier inconnu : les ateliers disponibles sont listés" "Atelier inconnu : s4 .*iam" "$ATL" preparer s4
+ko "le gabarit n'est pas un atelier" "Atelier inconnu : _template" "$ATL" nettoyer _template
+ko "nom d'atelier invalide (pas de chemin)" "Atelier inconnu : \.\./iam" "$ATL" nettoyer ../iam
+eq "liste : l'atelier iam y est, le gabarit non" "1 0" "$("$ATL" liste | tr ' ' '\n' | grep -cx iam) $("$ATL" liste | tr ' ' '\n' | grep -c '^_' || true)"
+ko "preparer sans fichier de liste" "Usage : PROF_USER" env PROF_USER=prof-demo "$ATL" preparer iam
+
+# Le nettoyage garde les étudiants de TOUS les groupes Atelier-<Nom>-Etudiants (un étudiant peut n'être que dans un autre atelier)
+nouvel_etat garde-groupes
+touch "$FAKE_STATE/group-Atelier-IAM-Etudiants" "$FAKE_STATE/group-Atelier-S3-Etudiants"
+printf 'etu01-fatoundiaye\n' > "$FAKE_STATE/membres-Atelier-IAM-Etudiants"
+printf 'etu02-moussadiallo\n' > "$FAKE_STATE/membres-Atelier-S3-Etudiants"
+printf 'etu01-fatoundiaye\netu02-moussadiallo\netu03-outil\n' > "$FAKE_STATE/users"
+nett --go > "$TMP/nett-go.txt" 2>&1
+eq "nettoyage --go : seul l'utilisateur hors des groupes d'atelier est supprimé" "1 1" "$(appels 'iam delete-user --user-name etu03-outil') $(appels 'iam delete-user')"
+
+# ── 7. Plafond commun : fusion des politiques d'ateliers ─────────────────────────────────────────
+section "7. labs/_lib/plafond.sh : fusion des politiques en un plafond"
+PL_LIB="$ROOT/labs/_lib/plafond.sh"
+REP="$TMP/rep"
+for l in a b _template; do mkdir -p "$REP/labs/$l/iam_policies"; done
+printf 'LAB_NAME="A"\n' > "$REP/labs/a/lab.sh"; printf 'LAB_NAME="B"\n' > "$REP/labs/b/lab.sh"; printf 'LAB_NAME="XXX"\n' > "$REP/labs/_template/lab.sh"
+CREE='{"Sid":"Cree","Effect":"Allow","Action":["iam:CreateUser"],"Resource":["arn:aws:iam::ACCOUNT_ID:user/x-*"],"Condition":{"StringEquals":{"iam:PermissionsBoundary":"arn:aws:iam::ACCOUNT_ID:policy/Atelier-Plafond"}}}'
+cat > "$REP/labs/a/iam_policies/Atelier-A-Etudiant.json" <<EOF
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"S1","Effect":"Allow","Action":["s3:GetObject"],"Resource":"arn:r1"},
+ {"Sid":"Garde","Effect":"Deny","NotAction":["iam:Get*"],"Resource":"arn:aws:iam::ACCOUNT_ID:user/PROF_USER"},
+ $CREE ]}
+EOF
+cat > "$REP/labs/b/iam_policies/Atelier-B-Etudiant.json" <<EOF
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"S1","Effect":"Allow","Action":"s3:PutObject","Resource":"arn:r1"},
+ {"Sid":"S1","Effect":"Allow","Action":["ec2:Describe*"],"Resource":"*"},
+ {"Sid":"S11","Effect":"Allow","Action":["ec2:Start*"],"Resource":"arn:r3"},
+ $CREE ]}
+EOF
+printf '{"Version":"2012-10-17","Statement":[{"Sid":"Enorme","Effect":"Allow","Action":["*"],"Resource":"*"}]}' > "$REP/labs/_template/iam_policies/Atelier-XXX-Etudiant.json"
+fus() { bash -c 'source "$1"; plafond_construire "$2" 123456789012 prof-demo' _ "$PL_LIB" "$REP"; }
+src() { bash -c 'source "$1"; plafond_sources "$2"' _ "$PL_LIB" "$REP" | xargs -n1 basename | tr '\n' ' '; }
+
+eq "une source par atelier, gabarit ignoré" "Atelier-A-Etudiant.json Atelier-B-Etudiant.json " "$(src)"
+eq "seules les instructions Allow passent dans le plafond (le Deny reste dans son atelier)" "0" "$(fus | jq '[.Statement[] | select(.Effect == "Deny")] | length')"
+eq "même ressource : actions réunies" '["s3:GetObject","s3:PutObject"]' "$(fus | jq -c '.Statement[] | select(.Resource == "arn:r1") | .Action')"
+eq "instruction identique dans deux ateliers : une seule" "1" "$(fus | jq '[.Statement[] | select(.Action == ["iam:CreateUser"])] | length')"
+eq "Sid en collision : suffixés sans en heurter un autre, tous uniques" "true" "$(fus | jq '[.Statement[].Sid] | length == (unique | length)')"
+eq "placeholders remplacés par l'ID du compte" "0 oui" "$(fus | grep -c 'ACCOUNT_ID\|PROF_USER' || true) $(fus | grep -q 123456789012 && echo oui || echo non)"
+eq "taille AWS : JSON minifié, sans espaces hors chaînes" "7" "$(echo '{ "a" : 1 }' | bash -c 'source "$1"; plafond_taille' _ "$PL_LIB")"
+printf '{"Version":"2012-10-17","Statement":[{"Sid":"Reduit","Effect":"Allow","Action":["s3:Get*"],"Resource":"arn:r2"}]}' > "$REP/labs/b/iam_policies/Plafond-B.json"
+eq "Plafond-<Nom>.json prime sur la politique entière" "Atelier-A-Etudiant.json Plafond-B.json " "$(src)"
+eq "… et seul son contenu est fusionné" "arn:r1 arn:r2" "$(fus | jq -r '[.Statement[] | select(.Resource | tostring | startswith("arn:r")) | .Resource] | join(" ")')"
 
 printf '\n%d test(s)' "$TESTS"
 if [ "$FAILS" -eq 0 ]; then printf ' : \033[32mtous réussis\033[0m.\n'; else printf ' : \033[31m%d en échec\033[0m.\n' "$FAILS"; exit 1; fi
