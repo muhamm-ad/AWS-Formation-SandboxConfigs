@@ -36,8 +36,7 @@ Prérequis : le compte sandbox existe ([`docs/sandbox-setup.md`](../../docs/sand
    PROF_USER=prof-<prénom> ./atelier.sh preparer xxx ~/etudiants.csv
    ```
    Première préparation du compte ? Ajoute `REGLAGES_GLOBAUX=1` (politique de mots de passe, analyseur d'accès).
-   La liste est un CSV d'Excel à deux colonnes `nom` et `prenom` (modèle : [`etudiants.exemple.csv`](../_lib/etudiants.exemple.csv) ;
-   règles complètes en tête de [`etudiants.sh`](../_lib/etudiants.sh)) : gardez la même liste et le même `identifiants.csv` pour tous les ateliers.
+   La liste est un CSV d'Excel à deux colonnes `nom` et `prenom` (modèle : [`etudiants.exemple.csv`](../_lib/etudiants.exemple.csv); règles complètes en tête de [`etudiants.sh`](../_lib/etudiants.sh)) : gardez la même liste et le même `identifiants.csv` pour tous les ateliers.
 3. **Teste** avec un faux étudiant et fais l'atelier en entier avant la séance.
 4. **Distribue** à chaque étudiant **sa** ligne de `identifiants.csv` (créé à côté de la liste, jamais versionné).
 5. **Après la séance** : `./atelier.sh nettoyer xxx` (simulation), puis `--go` (et `--tout` pour supprimer aussi les comptes étudiants).

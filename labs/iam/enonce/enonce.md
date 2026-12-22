@@ -90,6 +90,11 @@ IAM (Identity and Access Management) décide **qui** peut faire **quoi** sur **q
 
 📸 **CAPTURE** — *La page de votre utilisateur, avec sa limite et sa balise (masquez l’identifiant du compte).*
 
+> [!NOTE]
+> **C’est quoi `Atelier-Plafond` ?**
+>
+> C’est la **limite des autorisations** commune à tous les ateliers du compte. Elle n’accorde aucun droit : vos droits viennent de vos groupes, et la limite en fixe le maximum. Si vous ouvrez cette politique, il est normal d’y voir des services d’autres ateliers. Vous ne pouvez pas la modifier. Choisissez-la pour **chaque** utilisateur et **chaque** rôle que vous créez.
+
 ### Partie A — Créer le groupe des administrateurs (10 min)
 
 Objectif : préparer le groupe des administrateurs de TerangaShop. Votre propre administrateur existe déjà : c’est votre utilisateur `etuNN-<prénomnom>`, créé par l’enseignant.

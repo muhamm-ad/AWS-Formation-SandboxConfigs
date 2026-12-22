@@ -71,9 +71,7 @@ tools/                    check.sh, test-scripts.sh, nouvel-atelier.sh, validate
 .github/workflows/        check.yml : make check et make test à chaque push
 ```
 
-**Pourquoi cette organisation.** `organization/` contient ce qui est commun à tous les ateliers (garde-fous, socle, tag
-policy : une seule tag policy par clé de balise) ; `labs/<atelier>/` contient tout ce qui est propre à un atelier, de sorte
-qu'ajouter ou retirer un atelier ne touche qu'un dossier (et la SCP des services, seulement pour un service nouveau).
+**Pourquoi cette organisation.** `organization/` contient ce qui est commun à tous les ateliers (garde-fous, socle, tag policy : une seule tag policy par clé de balise) ; `labs/<atelier>/` contient tout ce qui est propre à un atelier, de sorte qu'ajouter ou retirer un atelier ne touche qu'un dossier (et la SCP des services, seulement pour un service nouveau).
 
 ## Contrôles automatiques
 
@@ -81,21 +79,14 @@ qu'ajouter ou retirer un atelier ne touche qu'un dossier (et la SCP des services
 make check
 ```
 
-Vérifie le JSON, la taille des SCP (< 5 120 caractères minifiés), des tag policies (< 10 000) et des politiques IAM gérées
-(< 6 144), les conventions (`Sid`, opérateurs `ArnLike`), `shellcheck`, les liens relatifs des fichiers Markdown et l'absence de
-secrets (identifiants CSV, ID de compte, clés d'accès). Prérequis : `jq` ; `shellcheck` recommandé. Les mêmes contrôles
-tournent sur GitHub Actions ([`check.yml`](.github/workflows/check.yml)). `make validate-aws` (optionnel) passe les
-politiques dans IAM Access Analyzer.
+Vérifie le JSON, la taille des SCP (< 5 120 caractères minifiés), des tag policies (< 10 000) et des politiques IAM gérées (< 6 144), les conventions (`Sid`, opérateurs `ArnLike`), `shellcheck`, les liens relatifs des fichiers Markdown et l'absence de secrets (identifiants CSV, ID de compte, clés d'accès). Prérequis : `jq` ; `shellcheck` recommandé. Les mêmes contrôles tournent sur GitHub Actions ([`check.yml`](.github/workflows/check.yml)). `make validate-aws` (optionnel) passe les politiques dans IAM Access Analyzer.
 
 ```bash
 make test
 ```
 
-Teste les scripts **sans compte AWS** (faux `aws`) : lecture de la liste CSV, attribution des espaces `etuNN`, `identifiants.csv`,
-scripts de l'atelier IAM et d'un atelier généré depuis le gabarit.
+Teste les scripts **sans compte AWS** (faux `aws`) : lecture de la liste CSV, attribution des espaces `etuNN`, `identifiants.csv`, scripts de l'atelier IAM et d'un atelier généré depuis le gabarit.
 
 ## Confidentialité
 
-Le dépôt ne contient **aucun** identifiant de compte réel, e-mail, mot de passe ni clé : seulement des placeholders
-(`<ID-du-compte>`, `<ID-sandbox>`, `ACCOUNT_ID`, `PROF_USER`). Les fichiers générés (`identifiants*.csv`, listes d'étudiants
-`etudiants*.csv`, PDF) sont dans [`.gitignore`](.gitignore).
+Le dépôt ne contient **aucun** identifiant de compte réel, e-mail, mot de passe ni clé : seulement des placeholders (`<ID-du-compte>`, `<ID-sandbox>`, `ACCOUNT_ID`, `PROF_USER`). Les fichiers générés (`identifiants*.csv`, listes d'étudiants `etudiants*.csv`, PDF) sont dans [`.gitignore`](.gitignore).
