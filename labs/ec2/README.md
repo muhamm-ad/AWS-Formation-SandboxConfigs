@@ -11,7 +11,7 @@ Ce guide s'adresse à l'**enseignant**. L'énoncé distribué aux étudiants est
 | **SCP** | pas de SCP propre : [`SandboxServices`](../../organization/scp/SandboxServices.json) autorise EC2 et n'accepte que `t3.micro` / `t2.micro` |
 | **Politique étudiante** | [`iam_policies/Atelier-EC2-Etudiant.json`](iam_policies/Atelier-EC2-Etudiant.json) : droits du groupe ; pour le plafond commun, [`iam_policies/Plafond-EC2.json`](iam_policies/Plafond-EC2.json) la remplace (version réduite) |
 | **Paramètres et scripts** | [`lab.sh`](lab.sh) (nom, Région, balise du VPC par défaut, contrôle du quota) ; la logique est commune : [`atelier.sh`](../../atelier.sh) et [`labs/_lib/`](../_lib/preparer.sh) |
-| **Énoncé** | [`enonce/enonce.md`](enonce/enonce.md) (source de vérité) ; version d'origine (compte AWS personnel) : [`archive/Atelier_EC2_original.odt`](archive/Atelier_EC2_original.odt) |
+| **Énoncé** | [`enonce/enonce.md`](enonce/enonce.md) (source de vérité) ; version d'origine (compte AWS personnel) : [`archive/enonce-original.md`](archive/enonce-original.md), mise en page d'origine : [`archive/Atelier_EC2_original.odt`](archive/Atelier_EC2_original.odt) |
 
 ## Contenu du dossier
 
@@ -22,8 +22,10 @@ labs/ec2/
 ├── iam_policies/Plafond-EC2.json              mêmes droits, écrits court, pour le plafond commun
 ├── lab.sh                                     paramètres de l'atelier + préparation du VPC par défaut
 ├── enonce/enonce.md                           énoncé étudiant (Markdown, source de vérité)
-├── images/                                    architecture (PNG + SVG source) et cycle de vie d'une instance
-└── archive/Atelier_EC2_original.odt           énoncé d'origine (compte AWS personnel), pour référence
+├── images/                                    architecture (PNG + SVG source) et cycle de vie d'une instance ; *-original.png : énoncé d'origine
+└── archive/                                   énoncé d'origine (compte AWS personnel), pour référence
+    ├── enonce-original.md                     version Markdown
+    └── Atelier_EC2_original.odt               mise en page d'origine
 ```
 
 ## Quota de vCPU : à vérifier avant la séance

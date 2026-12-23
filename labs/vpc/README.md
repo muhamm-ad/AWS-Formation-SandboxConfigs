@@ -11,7 +11,7 @@ Ce guide s'adresse à l'**enseignant**. L'énoncé distribué aux étudiants est
 | **SCP** | pas de SCP propre : [`SandboxServices`](../../organization/scp/SandboxServices.json) autorise EC2 et CloudWatch Logs, et n'accepte que `t3.micro` / `t2.micro` |
 | **Politique étudiante** | [`iam_policies/Atelier-VPC-Etudiant.json`](iam_policies/Atelier-VPC-Etudiant.json) : droits du groupe ; pour le plafond commun, [`iam_policies/Plafond-VPC.json`](iam_policies/Plafond-VPC.json) la remplace (version réduite) |
 | **Paramètres et scripts** | [`lab.sh`](lab.sh) (ressources partagées, leur nettoyage) ; la logique est commune : [`atelier.sh`](../../atelier.sh) et [`labs/_lib/`](../_lib/preparer.sh) |
-| **Énoncé** | [`enonce/enonce.md`](enonce/enonce.md) (source de vérité) ; version d'origine (compte AWS personnel) : [`archive/Atelier_VPC_original.odt`](archive/Atelier_VPC_original.odt) |
+| **Énoncé** | [`enonce/enonce.md`](enonce/enonce.md) (source de vérité) ; version d'origine (compte AWS personnel) : [`archive/enonce-original.md`](archive/enonce-original.md), mise en page d'origine : [`archive/Atelier_VPC_original.odt`](archive/Atelier_VPC_original.odt) |
 
 ## Contenu du dossier
 
@@ -22,8 +22,10 @@ labs/vpc/
 ├── iam_policies/Plafond-VPC.json              mêmes droits, écrits court, pour le plafond commun
 ├── lab.sh                                     paramètres + création et suppression du VPC partagé
 ├── enonce/enonce.md                           énoncé étudiant (Markdown, source de vérité)
-├── images/                                    architecture et ACL sans état (PNG + SVG source)
-└── archive/Atelier_VPC_original.odt           énoncé d'origine (compte AWS personnel), pour référence
+├── images/                                    architecture et ACL sans état (PNG + SVG source) ; *-original.png : énoncé d'origine
+└── archive/                                   énoncé d'origine (compte AWS personnel), pour référence
+    ├── enonce-original.md                     version Markdown
+    └── Atelier_VPC_original.odt               mise en page d'origine
 ```
 
 ## Pourquoi un seul VPC
