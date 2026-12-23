@@ -5,7 +5,8 @@
 # identifiants.csv, atelier.sh preparer (atelier IAM, atelier généré depuis le gabarit, 2e atelier) et nettoyer.
 # Couvre aussi l'exécution locale (--profil, outils manquants, identifiants absents) et les arguments d'atelier.sh.
 # Couvre enfin le plafond commun (labs/_lib/plafond.sh) : fusion des politiques d'ateliers, taille, limite des étudiants.
-# Dépendances : bash ≥ 4.4, awk, sed (GNU), iconv, openssl, jq.
+# Couvre aussi la génération des énoncés .odt (tools/md2odt.py).
+# Dépendances : bash ≥ 4.4, awk, sed (GNU), iconv, openssl, jq, python3.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 ROOT="$PWD"
@@ -56,10 +57,25 @@ case "$1 $2" in
   "s3api list-object-versions") b="$(arg --bucket "$@")"
                        case "$*" in *Versions*) [ -f "$S/versions-$b" ] && cat "$S/versions-$b" ;; *DeleteMarkers*) [ -f "$S/marqueurs-$b" ] && cat "$S/marqueurs-$b" ;; esac ;;
   "s3control get-public-access-block") if [ -f "$S/bpa" ]; then cat "$S/bpa"; else echo "An error occurred (NoSuchPublicAccessBlockConfiguration)" >&2; rc=254; fi ;;
-  "ec2 describe-vpcs") echo vpc-1 ;;
-  "ec2 describe-security-groups") if [ -f "$S/sg" ]; then echo sg-1; else echo None; fi ;;
+  "ec2 describe-vpcs") if [ -f "$S/sans-vpc" ]; then echo None; else echo vpc-1; fi ;;
+  "ec2 describe-security-groups") case "$*" in *tag-key*) [ -f "$S/sg-etu" ] && cat "$S/sg-etu" ;;
+                                    *) if [ -f "$S/sg" ]; then echo sg-1; else echo None; fi ;; esac ;;
   "ec2 create-security-group") touch "$S/sg"; echo sg-1 ;;
   "ec2 describe-managed-prefix-lists") echo pl-1 ;;
+  "ec2 describe-"*)     # un fichier d'état par type de ressource ; sinon « None » pour une requête [0], rien pour une liste
+    case "$*" in
+      *BlockDeviceMappings*) f=images-snaps ;;
+      *"].State"*)           f=""; echo delete-complete ;;
+      *RouteTableIds*)       f=tables-endpoint ;;
+      *AllocationId*)        case "$2" in describe-nat-gateways) f=nat-adresses ;; *) f=adresses ;; esac ;;
+      *)                     f="${2#describe-}" ;;
+    esac
+    if [ -n "$f" ] && [ -f "$S/$f" ]; then cat "$S/$f"; elif [ -n "$f" ]; then case "$*" in *"[0]"*) echo None ;; esac; fi ;;
+  "ec2 create-"*|"ec2 allocate-address") echo nouveau-1 ;;
+  "iam get-role")       [ -f "$S/role-$(arg --role-name "$@")" ] || rc=1 ;;
+  "iam create-role")    touch "$S/role-$(arg --role-name "$@")" ;;
+  "service-quotas get-service-quota") if [ -f "$S/quota" ]; then cat "$S/quota"; else echo 5.0; fi ;;
+  "logs describe-log-groups") [ -f "$S/journaux" ] && cat "$S/journaux" ;;
 esac
 exit "$rc"
 EOF
@@ -208,7 +224,8 @@ eq "remède : colonne etu → aucun doublon, registre reconstitué sans mot de p
 # ── 4. Atelier généré depuis le gabarit (+ 2e atelier, même classe) ───────────────────────────────
 section "4. make new-lab + atelier.sh d'un deuxième atelier (faux aws)"
 R="$TMP/depot"; mkdir -p "$R"
-tar -C "$ROOT" --exclude=.git -cf - . | tar -C "$R" -xf -
+# sans les listes réelles d'étudiants ni les identifiants : rien de personnel dans le dossier temporaire
+tar -C "$ROOT" --exclude=.git --exclude='identifiants*.csv' --exclude=etudiants.csv --exclude=ignoreme -cf - . | tar -C "$R" -xf -
 ( cd "$R" && tools/nouvel-atelier.sh rds RDS >/dev/null 2>&1 ) && pass "tools/nouvel-atelier.sh rds RDS" || fail "tools/nouvel-atelier.sh rds RDS"
 eq "lab.sh généré : LAB_NAME du nouvel atelier, aucun jeton XXX" "1 0" "$(grep -c '^LAB_NAME="RDS"' "$R/labs/rds/lab.sh") $(grep -c 'XXX' "$R/labs/rds/lab.sh" || true)"
 # fonctions propres à l'atelier : deux marqueurs pour vérifier qu'elles sont appelées
@@ -228,7 +245,7 @@ eq "étudiants existants : plafond + groupe de l'atelier, pas de nouveau compte,
 eq "plafond commun et politique de l'atelier créés une fois chacun, politique attachée au groupe" "1 1 1" "$(appels 'iam create-policy --policy-name Atelier-Plafond ') $(appels 'iam create-policy --policy-name Atelier-RDS-Etudiant ') $(appels 'attach-group-policy --group-name Atelier-RDS-Etudiants --policy-arn .*policy/Atelier-RDS-Etudiant$')"
 eq "aucune limite d'étudiant n'est la politique de l'atelier" "0" "$(grep -- 'permissions-boundary' "$FAKE_STATE/calls.log" | grep -vc 'policy/Atelier-Plafond' || true)"
 PD="$FAKE_STATE/doc-Atelier-Plafond"
-eq "plafond publié : les instructions des ateliers (IAM, S3 et RDS généré)" "true true" "$(jq -r '[.Statement[].Sid] | "\(index("S3MesCompartiments") != null) \(index("ServiceRDSDansMonEspace") != null)"' "$PD")"
+eq "plafond publié : les droits des ateliers (S3 et RDS généré)" "true true" "$(jq -r '[.Statement[].Action] | flatten | "\(index("s3:CreateBucket") != null) \(index("SERVICE:CreateRESOURCE") != null)"' "$PD")"
 eq "plafond publié : aucun Deny, aucun placeholder" "0 0" "$(jq '[.Statement[] | select(.Effect == "Deny")] | length' "$PD") $(grep -c 'ACCOUNT_ID\|PROF_USER' "$PD" || true)"
 eq "plafond publié : la limite exigée à la création est le plafond lui-même" "arn:aws:iam::123456789012:policy/Atelier-Plafond" "$(jq -r '[.. | objects | select(has("iam:PermissionsBoundary")) | ."iam:PermissionsBoundary"] | unique | .[]' "$PD")"
 
@@ -359,12 +376,114 @@ eq "une source par atelier, gabarit ignoré" "Atelier-A-Etudiant.json Atelier-B-
 eq "seules les instructions Allow passent dans le plafond (le Deny reste dans son atelier)" "0" "$(fus | jq '[.Statement[] | select(.Effect == "Deny")] | length')"
 eq "même ressource : actions réunies" '["s3:GetObject","s3:PutObject"]' "$(fus | jq -c '.Statement[] | select(.Resource == "arn:r1") | .Action')"
 eq "instruction identique dans deux ateliers : une seule" "1" "$(fus | jq '[.Statement[] | select(.Action == ["iam:CreateUser"])] | length')"
-eq "Sid en collision : suffixés sans en heurter un autre, tous uniques" "true" "$(fus | jq '[.Statement[].Sid] | length == (unique | length)')"
+eq "plafond compacté : pas de Sid, ID du compte retiré des ressources, condition du plafond intacte" "0 0 1" "$(fus | jq '[.Statement[] | select(has("Sid"))] | length') $(fus | jq '[.Statement[].Resource] | flatten | map(select(test("123456789012"))) | length') $(fus | jq '[.. | objects | ."iam:PermissionsBoundary"? // empty | select(test("123456789012"))] | length')"
 eq "placeholders remplacés par l'ID du compte" "0 oui" "$(fus | grep -c 'ACCOUNT_ID\|PROF_USER' || true) $(fus | grep -q 123456789012 && echo oui || echo non)"
 eq "taille AWS : JSON minifié, sans espaces hors chaînes" "7" "$(echo '{ "a" : 1 }' | bash -c 'source "$1"; plafond_taille' _ "$PL_LIB")"
-printf '{"Version":"2012-10-17","Statement":[{"Sid":"Reduit","Effect":"Allow","Action":["s3:Get*"],"Resource":"arn:r2"}]}' > "$REP/labs/b/iam_policies/Plafond-B.json"
+cat > "$REP/labs/b/iam_policies/Plafond-B.json" <<'EOF'
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"Reduit","Effect":"Allow","Action":["s3:Get*"],"Resource":"arn:r2"},
+ {"Sid":"Memes","Effect":"Allow","Action":["sqs:SendMessage"],"Resource":"arn:r4"},
+ {"Sid":"Memes2","Effect":"Allow","Action":["sqs:SendMessage"],"Resource":"arn:r5"},
+ {"Sid":"Large","Effect":"Allow","Action":"ec2:CreateTags","Resource":"*","Condition":{"Null":{"ec2:CreateAction":"false"}}},
+ {"Sid":"Couverte","Effect":"Allow","Action":"ec2:CreateTags","Resource":"arn:r6","Condition":{"StringEquals":{"ec2:CreateAction":"RunInstances"}}},
+ {"Sid":"Envoyer","Effect":"Allow","Action":"sqs:SendMessage","Resource":"arn:r8"},
+ {"Sid":"Recevoir","Effect":"Allow","Action":["sqs:ReceiveMessage"],"Resource":"arn:r8"},
+ {"Sid":"Partout","Effect":"Allow","Action":["sqs:ListQueues"],"Resource":"*"},
+ {"Sid":"Jokers","Effect":"Allow","Action":["sqs:Get*","sqs:GetQueueUrl","sqs:ListQueues"],"Resource":"arn:r9"},
+ {"Sid":"Partition","Effect":"Allow","Action":["sqs:PurgeQueue"],"Resource":"arn:aws:sqs:*:123456789012:q"},
+ {"Sid":"PasCouverte","Effect":"Allow","Action":"ec2:CreateTags","Resource":"arn:r7","Condition":{"StringEquals":{"autre:cle":"v"}}} ]}
+EOF
 eq "Plafond-<Nom>.json prime sur la politique entière" "Atelier-A-Etudiant.json Plafond-B.json " "$(src)"
-eq "… et seul son contenu est fusionné" "arn:r1 arn:r2" "$(fus | jq -r '[.Statement[] | select(.Resource | tostring | startswith("arn:r")) | .Resource] | join(" ")')"
+eq "… et seul son contenu est fusionné" "arn:r1 arn:r2" "$(fus | jq -r '[.Statement[] | select(.Resource == "arn:r1" or .Resource == "arn:r2") | .Resource] | sort | join(" ")')"
+eq "mêmes actions et condition : les ressources sont réunies" '["arn:r4","arn:r5"]' "$(fus | jq -c '.Statement[] | select(.Action == ["sqs:SendMessage"]) | .Resource')"
+eq "actions déjà couvertes (joker de la même instruction, ou permises sur « * ») : retirées" '["sqs:Get*"] ["sqs:ListQueues"]' "$(fus | jq -c '.Statement[] | select(.Resource == "arn:r9") | .Action') $(fus | jq -c '.Statement[] | select(.Resource == "*" and (.Condition == null)) | .Action')"
+eq "partition « aws » remplacée dans Resource" "arn:*:sqs:*:*:q" "$(fus | jq -r '.Statement[] | select(.Action == ["sqs:PurgeQueue"]) | .Resource')"
+eq "mêmes ressources et condition : les actions sont réunies" '["sqs:ReceiveMessage","sqs:SendMessage"]' "$(fus | jq -c '.Statement[] | select(.Resource == "arn:r8") | .Action')"
+eq "instruction couverte par une autre sur « * » : retirée ; condition sur une autre clé : conservée" "0 1" "$(fus | jq '[.Statement[] | select(.Resource == "arn:r6")] | length') $(fus | jq '[.Statement[] | select(.Resource == "arn:r7")] | length')"
+
+# ── 8. Ateliers EC2 et VPC : ressources partagées et nettoyage ────────────────────────────────────
+section "8. Ateliers EC2 et VPC (faux aws)"
+printf 'nom;prenom\nNdiaye;Fatou\nDiallo;Moussa\n' > "$W/etudiants.csv"; rm -f "$W/identifiants.csv"
+lab() { PROF_USER=prof-demo "$ROOT/atelier.sh" preparer "$1" "$W/etudiants.csv" > "$TMP/lab.txt" 2>&1; }
+
+nouvel_etat ec2
+lab ec2 && pass "atelier.sh preparer ec2 s'exécute" || { fail "atelier.sh preparer ec2 s'exécute"; sed 's/^/      /' "$TMP/lab.txt"; }
+eq "EC2 : le VPC par défaut est balisé atelier-partage, aucun VPC créé" "1 0" "$(appels 'create-tags .*--resources vpc-1 --tags Key=atelier-partage,Value=oui') $(appels 'ec2 create-vpc ')"
+grep -q "quota de vCPU insuffisant en eu-west-3 : 5 pour 8" "$TMP/lab.txt" && pass "quota de vCPU trop bas : avertissement avec le besoin" || fail "quota de vCPU trop bas : avertissement avec le besoin"
+echo 64.0 > "$FAKE_STATE/quota"; rm -f "$W/identifiants.csv"; : > "$FAKE_STATE/users"; lab ec2
+grep -q "Quota de vCPU en eu-west-3 : 64 (besoin : 8)" "$TMP/lab.txt" && pass "quota suffisant : simple information" || fail "quota suffisant : simple information"
+
+nouvel_etat vpc; touch "$FAKE_STATE/sans-vpc"; rm -f "$W/identifiants.csv"
+lab vpc && pass "atelier.sh preparer vpc s'exécute" || { fail "atelier.sh preparer vpc s'exécute"; sed 's/^/      /' "$TMP/lab.txt"; }
+eq "VPC partagé : 1 VPC, 2 sous-réseaux, 1 passerelle, 1 endpoint Instance Connect, 1 endpoint S3, 1 rôle" "1 2 1 1 1 1" "$(appels 'ec2 create-vpc ') $(appels 'ec2 create-subnet ') $(appels 'ec2 create-internet-gateway ') $(appels 'ec2 create-instance-connect-endpoint ') $(appels 'ec2 create-vpc-endpoint ') $(appels 'iam create-role ')"
+eq "sans NAT=1 : ni adresse Elastic ni NAT Gateway (rien de facturé)" "0 0" "$(appels 'ec2 allocate-address') $(appels 'ec2 create-nat-gateway')"
+NAT=1 lab vpc
+eq "NAT=1 : 1 adresse Elastic et 1 NAT Gateway" "1 1" "$(appels 'ec2 allocate-address') $(appels 'ec2 create-nat-gateway')"
+
+etat_a_nettoyer() {
+  nouvel_etat "$1"
+  touch "$FAKE_STATE/group-Atelier-VPC-Etudiants" "$FAKE_STATE/sg" "$FAKE_STATE/role-Atelier-VPC-FluxLogs"
+  printf 'etu01-fatoundiaye\n' > "$FAKE_STATE/membres-Atelier-VPC-Etudiants"; printf 'etu01-fatoundiaye\n' > "$FAKE_STATE/users"
+  printf 'i-1\n' > "$FAKE_STATE/instances"; printf 'sg-a\tsg-b\n' > "$FAKE_STATE/sg-etu"; echo sgr-1 > "$FAKE_STATE/security-group-rules"
+  echo subnet-a > "$FAKE_STATE/subnets"; echo rtb-a > "$FAKE_STATE/route-tables"; echo acl-a > "$FAKE_STATE/network-acls"
+  echo ami-a > "$FAKE_STATE/images"; echo snap-a > "$FAKE_STATE/images-snaps"; printf 'snap-a\tsnap-b\n' > "$FAKE_STATE/snapshots"
+  echo vol-a > "$FAKE_STATE/volumes"; echo key-a > "$FAKE_STATE/key-pairs"; echo fl-a > "$FAKE_STATE/flow-logs"
+  printf '/etu01/vpc-flux\t/etude/autre\n' > "$FAKE_STATE/journaux"
+  echo nat-1 > "$FAKE_STATE/nat-gateways"; echo eipalloc-1 > "$FAKE_STATE/nat-adresses"
+  echo vpce-1 > "$FAKE_STATE/vpc-endpoints"; echo rtb-a > "$FAKE_STATE/tables-endpoint"; echo eice-1 > "$FAKE_STATE/instance-connect-endpoints"
+  echo igw-1 > "$FAKE_STATE/internet-gateways"
+}
+SUPPRIME='delete-|terminate-|revoke-|release-|detach-|deregister-|modify-|s3 rb'
+# avant <motif A> <motif B> : « ok » si le premier appel A précède le premier appel B
+avant() { awk -v a="$1" -v b="$2" '!x && $0 ~ a {x=NR} !y && $0 ~ b {y=NR} END {print (x && y && x < y) ? "ok" : "ko"}' "$FAKE_STATE/calls.log"; }
+
+etat_a_nettoyer sim
+"$ROOT/atelier.sh" nettoyer vpc > "$TMP/vpc-sim.txt" 2>&1
+eq "nettoyage VPC en simulation : rien n'est supprimé ni modifié" "0" "$(grep -cE "$SUPPRIME" "$FAKE_STATE/calls.log" || true)"
+eq "… mais les suppressions prévues sont listées (NAT, sous-réseau, groupe de journaux)" "oui oui oui" "$(for m in 'delete-nat-gateway' 'delete-subnet' 'delete-log-group'; do grep -q "simulation.*$m" "$TMP/vpc-sim.txt" && printf 'oui ' || printf 'non '; done | sed 's/ $//')"
+
+etat_a_nettoyer go
+"$ROOT/atelier.sh" nettoyer vpc --go > "$TMP/vpc-go.txt" 2>&1
+eq "instances résiliées et attendues avant le réseau" "ok ok" "$(avant 'terminate-instances' 'wait instance-terminated') $(avant 'wait instance-terminated' 'delete-security-group')"
+eq "règles retirées avant les groupes ; sous-réseaux supprimés avant tables et ACL" "ok ok ok" "$(avant 'revoke-security-group-ingress' 'delete-security-group') $(avant 'delete-subnet' 'delete-route-table') $(avant 'delete-subnet' 'delete-network-acl')"
+eq "tables retirées de l'endpoint S3 partagé avant leur suppression" "ok" "$(avant 'modify-vpc-endpoint .*--remove-route-table-ids rtb-a' 'delete-route-table')"
+eq "image désenregistrée ; chaque instantané supprimé une fois" "1 1 1" "$(appels 'deregister-image --region eu-west-3 --image-id ami-a') $(appels 'delete-snapshot --region eu-west-3 --snapshot-id snap-a') $(appels 'delete-snapshot --region eu-west-3 --snapshot-id snap-b')"
+eq "volume, paire de clés et journal de flux supprimés" "1 1 1" "$(appels 'delete-volume --region eu-west-3 --volume-id vol-a') $(appels 'delete-key-pair --region eu-west-3 --key-pair-id key-a') $(appels 'delete-flow-logs --region eu-west-3 --flow-log-ids fl-a')"
+eq "seuls les groupes de journaux /etuNN/ sont supprimés" "1 0" "$(appels 'logs delete-log-group --region eu-west-3 --log-group-name /etu01/vpc-flux') $(appels 'delete-log-group .*/etude/autre')"
+eq "NAT supprimée en Région de l'atelier, puis son adresse libérée" "1 1 ok" "$(appels 'delete-nat-gateway ') $(appels 'release-address --region eu-west-3 --allocation-id eipalloc-1') $(avant 'wait nat-gateway-deleted' 'release-address')"
+eq "sans --tout : le VPC partagé, son endpoint et son rôle sont conservés" "0 0 0" "$(appels 'ec2 delete-vpc ') $(appels 'delete-instance-connect-endpoint') $(appels 'iam delete-role --role-name Atelier-VPC-FluxLogs')"
+
+etat_a_nettoyer tout
+"$ROOT/atelier.sh" nettoyer vpc --go --tout > "$TMP/vpc-tout.txt" 2>&1
+eq "--tout : endpoints, passerelle, VPC et rôle des journaux supprimés" "1 1 1 1 1" "$(appels 'delete-instance-connect-endpoint --region eu-west-3') $(appels 'delete-vpc-endpoints --region eu-west-3') $(appels 'delete-internet-gateway --region eu-west-3') $(appels 'ec2 delete-vpc --region eu-west-3 --vpc-id vpc-1') $(appels 'iam delete-role --role-name Atelier-VPC-FluxLogs')"
+
+# ── 9. Énoncés .odt (tools/md2odt.py) ──────────────────────────────────────────────────────────────
+section "9. Énoncés .odt depuis le Markdown (tools/md2odt.py)"
+O="$TMP/odt"; mkdir -p "$O"
+odt() { python3 -I "$R/tools/md2odt.py" "$@"; }
+# odt_titre <fichier> : titre du document ; échoue si l'un des XML est mal formé
+odt_titre() {
+  python3 -I -c 'import re, sys, zipfile
+from xml.dom import minidom
+z = zipfile.ZipFile(sys.argv[1])
+for n in ("content.xml", "styles.xml", "meta.xml", "META-INF/manifest.xml"): minidom.parseString(z.read(n))
+print(re.search("<dc:title>(.*?)</dc:title>", z.read("meta.xml").decode()).group(1))' "$1"
+}
+for l in iam s3 ec2 vpc rds; do
+  if odt "$l" -o "$O/$l.odt" > "$O/$l.txt" 2>&1; then
+    eq "énoncé $l : XML bien formé, titre tiré du Markdown" "$(sed -n 's/^# //p' "$R/labs/$l/enonce/enonce.md" | head -1) (compte partagé)" "$(odt_titre "$O/$l.odt")"
+  else fail "énoncé $l : génération"; sed 's/^/      /' "$O/$l.txt"; fi
+done
+eq "atelier sans document d'origine : en-tête à son nom, commentaires du gabarit absents" "1 0" "$(unzip -p "$O/rds.odt" styles.xml | grep -c '>Atelier RDS<') $(unzip -p "$O/rds.odt" content.xml | grep -c 'GABARIT')"
+odt vpc -o "$O/vpc2.odt" > /dev/null 2>&1
+cmp -s "$O/vpc.odt" "$O/vpc2.odt" && pass "régénérer un énoncé inchangé redonne le même fichier" || fail "régénérer un énoncé inchangé redonne le même fichier"
+printf 'retouché à la main' > "$O/main.odt"
+ko ".odt non écrit par le script : pas écrasé" "n'a pas été écrit par ce script" odt s3 -o "$O/main.odt"
+eq "… et laissé tel quel" "retouché à la main" "$(cat "$O/main.odt")"
+odt s3 -o "$O/main.odt" --force > /dev/null 2>&1 && odt s3 -o "$O/main.odt" > /dev/null 2>&1 \
+  && pass "--force l'écrase ; ensuite le script le régénère sans --force" || fail "--force l'écrase ; ensuite le script le régénère sans --force"
+printf '\n- a\n  - b\n' >> "$R/labs/rds/enonce/enonce.md"
+ko "construction non gérée : arrêt avec le numéro de ligne" "enonce.md:[0-9]+ : liste ou bloc de code indenté" odt rds -o "$O/rds.odt"
 
 printf '\n%d test(s)' "$TESTS"
 if [ "$FAILS" -eq 0 ]; then printf ' : \033[32mtous réussis\033[0m.\n'; else printf ' : \033[31m%d en échec\033[0m.\n' "$FAILS"; exit 1; fi

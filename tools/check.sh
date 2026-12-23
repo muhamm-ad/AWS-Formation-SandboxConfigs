@@ -62,6 +62,20 @@ source labs/_lib/plafond.sh
 PL="$(plafond_construire "$PWD" 123456789012 "$PROF64" | plafond_taille)"
 if [ "$PL" -le "$PLAFOND_MAX" ]; then ok "plafond fusionné ($(plafond_sources "$PWD" | wc -l | tr -d ' ') atelier(s)) : $PL / $PLAFOND_MAX ($PLAFOND_NAME)"
 else fail "plafond fusionné : $PL / $PLAFOND_MAX caractères : trop grand ($PLAFOND_NAME) ; écrire un iam_policies/Plafond-<Nom>.json réduit pour l'atelier le plus gros"; fi
+# Un Plafond-<Nom>.json doit couvrir les actions de la politique de son atelier (noms d'actions seulement, pas Resource
+# ni Condition) : un oubli bloquerait les étudiants.
+actions() { jq -r '.Statement[] | select(.Effect == "Allow") | .Action | if type == "array" then .[] else . end' "$1"; }
+for f in $(list '^labs/[^/]+/iam_policies/Plafond-[^/]+\.json$'); do
+  nom="${f##*/Plafond-}"; pol="${f%/*}/Atelier-${nom%.json}-Etudiant.json"; manque=""
+  mapfile -t motifs < <(actions "$f")
+  while IFS= read -r a; do
+    couvert=""
+    # shellcheck disable=SC2053  # à droite, un motif IAM avec « * »
+    for m in "${motifs[@]}"; do [[ "$a" == $m ]] && { couvert=1; break; }; done
+    [ -n "$couvert" ] || manque="$manque $a"
+  done < <(actions "$pol")
+  [ -z "$manque" ] || fail "$f : actions de ${pol##*/} absentes du plafond :$manque"
+done
 # Un atelier neuf (gabarit) doit encore tenir dans le plafond avec les ateliers existants
 mapfile -t PL_SRC < <(plafond_sources "$PWD")
 PLT="$(plafond_construire "$PWD" 123456789012 "$PROF64" "${PL_SRC[@]}" labs/_template/iam_policies/Atelier-XXX-Etudiant.json | plafond_taille)"

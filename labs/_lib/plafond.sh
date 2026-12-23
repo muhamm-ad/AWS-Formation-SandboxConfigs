@@ -14,7 +14,11 @@
 #     dépasse la limite), sinon la politique entière iam_policies/Atelier-<Nom>-Etudiant.json. Le gabarit labs/_template est ignoré.
 #   - Seules les instructions Allow passent dans le plafond : un Deny reste dans la politique de son atelier (groupe de l'étudiant),
 #     il ne s'applique donc pas aux étudiants des autres ateliers.
-#   - Les instructions de même Effect/Resource/Condition sont réunies (union des actions) ; les Sid restent uniques.
+#   - Les instructions de même Effect/Resource/Condition sont réunies (union des actions).
+#   - Pour tenir dans la limite, la fusion est compactée SANS changer les droits : les instructions de mêmes actions et
+#     Condition réunissent leurs ressources ; une instruction entièrement couverte par une autre sur « * » est retirée ;
+#     une action déjà couverte par un joker est retirée ; les Sid (facultatifs) sont retirés ; dans Resource, l'ID du compte
+#     et la partition « aws » deviennent « * » (la limite ne s'applique qu'aux identités de ce compte). Les conditions, dont l'ARN exact du plafond exigé à la création, ne sont pas touchées.
 #   - Limite AWS : 6 144 caractères (sans espaces) pour une politique gérée.
 
 PLAFOND_NAME="Atelier-Plafond"
@@ -23,20 +27,46 @@ PLAFOND_MAX=6144
 # Programme jq de fusion : reçoit les politiques sources (jq -s) et produit la politique du plafond.
 PLAFOND_JQ='
 def cle: {Effect, Resource: (.Resource | if type == "array" then sort else . end), NotResource, Condition};
-def sids_uniques:
-  reduce .[] as $s ({vus: {}, out: []};
-    . as $st
-    | ($s.Sid // "S") as $b
-    | (if $st.vus[$b] then ([range(1; 1000) | $b + tostring | select($st.vus[.] | not)] | first) else $b end) as $n
-    | .vus[$n] = true
-    | .out += [$s + {Sid: $n}])
-  | .out;
+def liste: if type == "array" then . else [.] end;
+# $b couvre $a : ressource « * », toutes les actions de $a, et aucune condition (ou seulement « la clé existe », alors
+# que $a exige une valeur précise de cette clé)
+def couvre($b; $a):
+  $b.Resource == "*" and (($a.Action | liste) - ($b.Action | liste) | length) == 0
+  and ($b.Condition == null
+       or (($b.Condition | keys) == ["Null"]
+           and ($b.Condition.Null | to_entries | all(.value == "false" and $a.Condition.StringEquals[.key] != null))));
+def sans_redondance:
+  . as $tous
+  | [range(length) as $i | $tous[$i] as $a
+     | select([range($tous | length) as $j | select($j != $i) | couvre($tous[$j]; $a)] | any | not) | $a];
+def regroupe_ressources:
+  (map(select(has("Resource"))) | group_by({Effect, a: (.Action | liste | sort), Condition})
+   | map(.[0] + if length > 1 then {Resource: (map(.Resource | liste) | add | unique)} else {} end))
+  + map(select(has("Resource") | not));
+# Le joker $p couvre-t-il l action $a ? (noms d actions : lettres, « : », « - » et « * » seulement)
+def joker($p; $a): ($p | contains("*")) and ($a | test("^" + ($p | gsub("[*]"; ".*")) + "$"; "i"));
+# Retire les actions couvertes par un joker de la même instruction, ou déjà permises sur « * » sans condition
+def sans_actions_couvertes:
+  def partout: .Resource == "*" and .Condition == null;
+  ([.[] | select(partout) | .Action | liste[]]) as $g
+  | map(if has("Action") then
+          partout as $ici | (.Action | liste) as $l
+          | .Action = [$l[] as $a
+              | select(([$l[] | select(. != $a and joker(.; $a))] | length) == 0
+                       and ($ici or ([$g[] | select(. == $a or joker(.; $a))] | length) == 0))
+              | $a]
+        else . end)
+  | map(select((has("Action") | not) or (.Action | length) > 0));
+def sans_compte: sub(":[0-9]{12}:"; ":*:") | sub("^arn:aws:"; "arn:*:");
+def compacte:
+  del(.Sid)
+  | if has("Resource") then .Resource |= (if type == "array" then map(sans_compte) else sans_compte end) else . end;
 ([.[].Statement[]] | map(select(.Effect == "Allow"))) as $st
 | ($st | map(select(has("Action")))
        | group_by(cle)
        | map((.[0] | del(.Action)) + {Action: (map(.Action | if type == "array" then . else [.] end) | add | unique)})) as $fusion
 | ($st | map(select(has("NotAction"))) | unique) as $autres
-| {Version: "2012-10-17", Statement: (($fusion + $autres) | sids_uniques)}
+| {Version: "2012-10-17", Statement: (($fusion | sans_redondance | regroupe_ressources | sans_actions_couvertes | sort_by(cle)) + $autres | map(compacte))}
 '
 
 # plafond_sources <racine> : une source par atelier (un chemin par ligne)

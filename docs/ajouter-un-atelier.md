@@ -1,4 +1,4 @@
-# Ajouter un atelier (S3, EC2, RDS…)
+# Ajouter un atelier (RDS, Lambda…)
 
 > [!NOTE]
 > Les exemples de ce guide prennent **S3**, déjà ajouté au dépôt : [`labs/s3/`](../labs/s3/README.md) sert de modèle de politique, de `lab.sh`, d'énoncé et de README. Pour ton atelier, remplace `s3` et `S3` par ton dossier et ton nom (`rds`, `RDS`) : `make new-lab DIR=s3` refuserait d'écraser l'atelier existant.
@@ -112,7 +112,8 @@ tous les ateliers, à chaque lancement. À savoir :
   même espace), qui remplace sa politique entière dans la fusion. Elle doit **contenir au moins** tous les droits de la politique
   (sinon les étudiants sont bloqués) et ne viser que l'espace `etuNN-*` : un plafond trop large élargit ce que peuvent faire les
   utilisateurs créés par les étudiants. Mêmes règles que la politique (`Sid`, ARN, placeholders).
-- `make check` te prévient aussi quand un nouvel atelier tiré du gabarit ferait déborder le plafond.
+- `make check` te prévient aussi quand un nouvel atelier tiré du gabarit ferait déborder le plafond, et refuse qu'une action de la politique manque dans son `Plafond-<Nom>.json`.
+- **La marge est faible** (environ 300 caractères avec IAM, S3, EC2 et VPC) : un cinquième atelier demandera sans doute son `Plafond-<Nom>.json` dès le départ, voire de resserrer ceux d'EC2 et de VPC.
 
 ### 3.3 La tag policy partagée
 
@@ -147,6 +148,11 @@ ressources, VPC…), de façon **idempotente** (vérifier l'existence avant de c
 - `lab_nettoyer_ressources()` (facultatif) : les ressources propres à l'atelier (bases, snapshots, files…), supprimées **avant**
 le nettoyage générique. Filtre par balise `atelier-ns` ou préfixe `etuNN-`, jamais autrement. Utilise `run <commande>` pour
 respecter la simulation.
+- `lab_nettoyer_partage()` (facultatif) : les ressources **partagées** créées par le prof (VPC, NAT Gateway…), traitées **en
+dernier**, une fois celles des étudiants supprimées. Supprime toujours ce qui est facturé à l'heure, et le reste seulement si
+`$TOUT` vaut `true` (modèle : [`labs/vpc/lab.sh`](../labs/vpc/lab.sh)).
+- Atelier qui lance des instances : appelle `verifier_vcpu <instances par étudiant>` dans `lab_preparer_ressources`, qui compare
+le quota de vCPU du compte au besoin de la classe et avertit.
 - `REGLAGES_GLOBAUX=1` (facultatif) : applique la politique de mots de passe et l'analyseur d'accès, à faire une fois pour le
 compte (l'atelier IAM les applique à chaque préparation). On peut aussi le passer en ligne de commande.
 
@@ -169,6 +175,16 @@ bonus, nettoyage, questions et annexe CLI):
 encadrés `> [!NOTE]` / `[!TIP]` / `[!IMPORTANT]` / `[!WARNING]`, étiquettes `📸 **CAPTURE**`, tableaux de tests avec
 colonne « Résultat attendu », noms de ressources en `code`, toujours préfixés `etuNN-`. Chaque action à tenter qui doit
 être **refusée** est un point de contrôle de l'isolation : écris-la.
+
+Générez ensuite le document à distribuer, `enonce/Atelier_<Nom>_compte_partage.odt`, et relisez-le dans LibreOffice :
+
+```bash
+make odt LAB=s3
+```
+
+Sans document d'origine dans `archive/`, la mise en page est empruntée à un autre atelier, avec l'en-tête à votre nom. Le
+script ne gère que le Markdown du gabarit (listes à un niveau, encadrés typés, images PNG) et s'arrête, avec le numéro de ligne,
+sur une autre construction.
 
 ### 3.6 Le README de l'atelier
 

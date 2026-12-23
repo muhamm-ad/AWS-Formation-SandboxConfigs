@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2780" height="1668" viewBox="0 0 1390 834" font-family="Lato, sans-serif">
+  <defs>
+    <marker id="fleche-g" markerUnits="userSpaceOnUse" markerWidth="16" markerHeight="16" refX="13" refY="8" orient="auto"><path d="M0,0 L16,8 L0,16 z" fill="#5F6B82"/></marker>
+  </defs>
+  <rect width="1390" height="834" fill="#ffffff"/>
+  <rect x="14" y="14" width="1362" height="806" rx="20" fill="none" stroke="#5F6B82" stroke-width="3" stroke-dasharray="11 9"/>
+  <text x="42" y="50" font-size="20" font-weight="700" fill="#5F6B82">Compte AWS de l’atelier · votre espace etuNN · Région Europe (Paris) eu-west-3 · VPC par défaut</text>
+
+  <rect x="42" y="84" width="277" height="83" rx="41" fill="#111A2E"/>
+  <text x="180" y="132" font-size="19" font-weight="700" fill="#ffffff" text-anchor="middle">Votre navigateur</text>
+  <rect x="362" y="84" width="305" height="83" rx="41" fill="#ffffff" stroke="#5F6B82" stroke-width="3"/>
+  <text x="514" y="121" font-size="17" font-weight="700" fill="#111A2E" text-anchor="middle">Votre terminal (SSH)</text>
+  <text x="514" y="146" font-size="15" fill="#5F6B82" text-anchor="middle">ou EC2 Instance Connect</text>
+
+  <rect x="42" y="208" width="722" height="584" rx="16" fill="none" stroke="#139180" stroke-width="3" stroke-dasharray="11 9"/>
+  <text x="402" y="241" font-size="19" font-weight="700" fill="#139180" text-anchor="middle">Zone eu-west-3a</text>
+  <rect x="1083" y="208" width="278" height="584" rx="16" fill="none" stroke="#139180" stroke-width="3" stroke-dasharray="11 9"/>
+  <text x="1222" y="241" font-size="19" font-weight="700" fill="#139180" text-anchor="middle">Zone eu-west-3b</text>
+
+  <line x1="180" y1="167" x2="180" y2="262" stroke="#5F6B82" stroke-width="3" marker-end="url(#fleche-g)"/>
+  <line x1="514" y1="167" x2="514" y2="262" stroke="#5F6B82" stroke-width="3" marker-end="url(#fleche-g)"/>
+
+  <rect x="69" y="264" width="667" height="97" rx="14" fill="#FFF0DC" stroke="#D9434E" stroke-width="3"/>
+  <text x="402" y="302" font-size="20" font-weight="700" fill="#D9434E" text-anchor="middle">etuNN-sg-web-ec2</text>
+  <text x="402" y="334" font-size="16" fill="#111A2E" text-anchor="middle">HTTP 80 ← Internet · SSH 22 ← votre IP et EC2 Instance Connect</text>
+
+  <rect x="125" y="389" width="319" height="180" rx="16" fill="#FF9900"/>
+  <text x="284" y="438" font-size="24" font-weight="700" fill="#ffffff" text-anchor="middle">etuNN-web-01</text>
+  <text x="284" y="473" font-size="17" fill="#ffffff" text-anchor="middle">Ubuntu 24.04 · t3.micro</text>
+  <text x="284" y="500" font-size="17" fill="#ffffff" text-anchor="middle">Apache · IP publique</text>
+  <text x="284" y="539" font-size="16" fill="#ffffff" text-anchor="middle">IMDSv2</text>
+
+  <line x1="444" y1="431" x2="500" y2="431" stroke="#3B6FD4" stroke-width="4"/>
+  <line x1="444" y1="528" x2="500" y2="528" stroke="#3B6FD4" stroke-width="4"/>
+  <rect x="500" y="389" width="222" height="83" rx="14" fill="#3B6FD4"/>
+  <text x="611" y="425" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">Volume racine</text>
+  <text x="611" y="453" font-size="15" fill="#ffffff" text-anchor="middle">gp3 · 8 Gio</text>
+  <rect x="500" y="486" width="222" height="83" rx="14" fill="#3B6FD4"/>
+  <text x="611" y="522" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle">Volume données</text>
+  <text x="611" y="550" font-size="15" fill="#ffffff" text-anchor="middle">gp3 · 2 Gio · /donnees</text>
+
+  <line x1="284" y1="611" x2="284" y2="572" stroke="#2E8B57" stroke-width="4" marker-end="url(#fleche-g)"/>
+  <rect x="125" y="611" width="319" height="83" rx="14" fill="#2E8B57"/>
+  <text x="284" y="647" font-size="18" font-weight="700" fill="#ffffff" text-anchor="middle">Rôle etuNN-ec2-s3-lecture</text>
+  <text x="284" y="676" font-size="15" fill="#ffffff" text-anchor="middle">lecture seule sur S3</text>
+
+  <line x1="611" y1="572" x2="611" y2="608" stroke="#3B6FD4" stroke-width="4" marker-end="url(#fleche-g)"/>
+  <rect x="500" y="611" width="222" height="83" rx="14" fill="#ffffff" stroke="#3B6FD4" stroke-width="3" stroke-dasharray="9 7"/>
+  <text x="611" y="647" font-size="17" font-weight="700" fill="#3B6FD4" text-anchor="middle">Instantané</text>
+  <text x="611" y="676" font-size="15" fill="#5F6B82" text-anchor="middle">du volume données</text>
+
+  <line x1="725" y1="479" x2="815" y2="444" stroke="#7B5CD1" stroke-width="4" stroke-dasharray="10 8" marker-end="url(#fleche-g)"/>
+  <text x="924" y="359" font-size="17" font-weight="700" fill="#7B5CD1" text-anchor="middle">créer une image</text>
+  <rect x="819" y="375" width="209" height="125" rx="16" fill="#7B5CD1"/>
+  <text x="924" y="425" font-size="24" font-weight="700" fill="#ffffff" text-anchor="middle">AMI</text>
+  <text x="924" y="459" font-size="16" fill="#ffffff" text-anchor="middle">etuNN-web-ami</text>
+
+  <line x1="1028" y1="437" x2="1108" y2="437" stroke="#7B5CD1" stroke-width="4" marker-end="url(#fleche-g)"/>
+  <rect x="1111" y="375" width="222" height="125" rx="16" fill="#FF9900"/>
+  <text x="1222" y="425" font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle">etuNN-web-02</text>
+  <text x="1222" y="459" font-size="16" fill="#ffffff" text-anchor="middle">lancée depuis l’AMI</text>
+  <text x="1222" y="556" font-size="16" fill="#5F6B82" text-anchor="middle">Apache déjà installé :</text>
+  <text x="1222" y="582" font-size="16" fill="#5F6B82" text-anchor="middle">aucune configuration</text>
+</svg>

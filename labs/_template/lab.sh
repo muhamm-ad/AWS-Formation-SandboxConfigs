@@ -25,3 +25,12 @@ lab_preparer_ressources() {
 lab_nettoyer_ressources() {
   : # TODO-ATELIER
 }
+
+# Ressources PARTAGÉES créées par le prof, à supprimer EN DERNIER (facultatif : décommente si l'atelier en a).
+# Variables utiles : REGION, GO, TOUT. Ce qui est facturé à l'heure part toujours ; le reste seulement si TOUT vaut true.
+# lab_nettoyer_partage() {
+#   :
+# }
+#
+# Atelier qui lance des instances : dans lab_preparer_ressources, « verifier_vcpu <instances par étudiant> » avertit si le
+# quota de vCPU du compte est insuffisant pour la classe.
