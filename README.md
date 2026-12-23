@@ -4,7 +4,7 @@ Configurations AWS pour donner des **ateliers pratiques** à des étudiants qui 
 Tous travaillent dans **un compte sandbox dédié**, membre d'une organisation AWS et rangé dans une OU `Enseignement`.
 Chaque étudiant a un utilisateur IAM `etuNN-<prénomnom>` et ne peut agir que dans son « espace » `etuNN-*`.
 
-Le dépôt contient les politiques d'organisation communes (SCP, tag policy) et, pour chaque atelier, tout ce qu'il faut pour le **reproduire** : politique étudiante, scripts de préparation et de nettoyage, énoncé étudiant. Il est conçu pour **ajouter d'autres ateliers** (S3, EC2, RDS…) à partir d'un gabarit.
+Le dépôt contient les politiques d'organisation communes (SCP, tag policy) et, pour chaque atelier, tout ce qu'il faut pour le **reproduire** : politique étudiante, scripts de préparation et de nettoyage, énoncé étudiant. Il est conçu pour **ajouter d'autres ateliers** (RDS, Lambda…) à partir d'un gabarit.
 
 ## Ateliers
 
@@ -14,10 +14,12 @@ Le dépôt contient les politiques d'organisation communes (SCP, tag policy) et,
 |---|---|---|---|
 | **IAM** | IAM, EC2 (`t3.micro`), S3, CloudShell | [`labs/iam/`](labs/iam/README.md) | [`enonce.md`](labs/iam/enonce/enonce.md) |
 | **S3** | S3, CloudShell, Access Analyzer | [`labs/s3/`](labs/s3/README.md) | [`enonce.md`](labs/s3/enonce/enonce.md) |
+| **EC2** | EC2 (`t3.micro`), EBS, AMI, rôle d'instance, CloudShell | [`labs/ec2/`](labs/ec2/README.md) | [`enonce.md`](labs/ec2/enonce/enonce.md) |
+| **VPC** | VPC (partagé), EC2, Instance Connect Endpoint, CloudWatch Logs, CloudShell | [`labs/vpc/`](labs/vpc/README.md) | [`enonce.md`](labs/vpc/enonce/enonce.md) |
 
 ### Ajouter un atelier
 
-Un nouvel atelier (EC2, RDS…) part du gabarit [`labs/_template/`](labs/_template/README.md). Par exemple, pour RDS :
+Un nouvel atelier (RDS, Lambda…) part du gabarit [`labs/_template/`](labs/_template/README.md). Par exemple, pour RDS :
 
 ```bash
 make new-lab DIR=rds NAME=RDS
@@ -54,7 +56,7 @@ Détails et règles d'évaluation : [`docs/architecture.md`](docs/architecture.m
 ```
 README.md                 cette page
 atelier.sh                point d'entrée : ./atelier.sh preparer|nettoyer <atelier> ...
-Makefile                  make check | test | new-lab | validate-aws | docx
+Makefile                  make check | test | new-lab | validate-aws | odt | docx
 docs/
   architecture.md         OU, SCP, RCP, tag policies, évaluation, isolation des étudiants
   sandbox-setup.md        création du compte sandbox, root, budget, utilisateur prof
@@ -66,8 +68,8 @@ organization/
 labs/
   _template/              gabarit d'atelier (politique étudiante, lab.sh, énoncé)
   _lib/                   logique commune des scripts : préparer, nettoyer, plafond commun, liste d'étudiants CSV, espaces etuNN
-  iam/                    atelier IAM : README, lab.sh, iam_policies/, enonce/ (+ .odt), archive/
-tools/                    check.sh, test-scripts.sh, nouvel-atelier.sh, validate-aws.sh
+  iam/ s3/ ec2/ vpc/      un dossier par atelier : README, lab.sh, iam_policies/, enonce/ (+ .odt), archive/
+tools/                    check.sh, test-scripts.sh, nouvel-atelier.sh, validate-aws.sh, md2odt.py (énoncés .odt)
 .github/workflows/        check.yml : make check et make test à chaque push
 ```
 
@@ -85,7 +87,19 @@ Vérifie le JSON, la taille des SCP (< 5 120 caractères minifiés), des tag pol
 make test
 ```
 
-Teste les scripts **sans compte AWS** (faux `aws`) : lecture de la liste CSV, attribution des espaces `etuNN`, `identifiants.csv`, scripts de l'atelier IAM et d'un atelier généré depuis le gabarit.
+Teste les scripts **sans compte AWS** (faux `aws`) : lecture de la liste CSV, attribution des espaces `etuNN`, `identifiants.csv`, scripts de préparation et de nettoyage (dont les ateliers EC2 et VPC) et atelier généré depuis le gabarit.
+
+## Énoncés au format LibreOffice
+
+Le Markdown `enonce/enonce.md` est la source de vérité ; le `.odt` distribué aux étudiants se régénère après chaque modification :
+
+```bash
+make odt LAB=ec2
+```
+
+[`tools/md2odt.py`](tools/md2odt.py) (python3, sans dépendance) reprend la mise en page du document d'origine (`archive/`).
+Il n'écrase pas un `.odt` qu'il n'a pas écrit lui-même ou que vous avez retouché avec LibreOffice : ajoutez `FORCE=1` pour le
+remplacer. L'énoncé IAM a une mise en page retouchée à la main ; celui du S3 date d'avant ce script : `FORCE=1` la première fois.
 
 ## Confidentialité
 

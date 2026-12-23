@@ -51,7 +51,7 @@ flowchart TB
 | | `DenyRootUser` | Deny de tout ce que fait l'utilisateur root d'un compte membre, sauf dans les sessions de tâche privilégiée (`sts:AssumeRoot`). |
 | | `ProtectOrgAccessRole` | Seul `OrganizationAccountAccessRole` peut modifier ce rôle (`iam:*`) : ni le prof ni les étudiants ne peuvent le casser. |
 | `AllowGlobalServicesAndConsole` | `AllowGlobalAndConsoleServices` | Allow des services globaux et de ceux que la console appelle en arrière-plan (IAM, STS, CloudShell, Access Analyzer, facturation, support…). Socle commun à tous les ateliers. |
-| `SandboxServices` | `AllowWorkshopServices` | Allow des services des ateliers : EC2, EC2 Instance Connect, S3 et la lecture des paramètres SSM publics. |
+| `SandboxServices` | `AllowWorkshopServices` | Allow des services des ateliers : EC2, EC2 Instance Connect, CloudWatch Logs (journaux de flux de l'atelier VPC), S3 et la lecture des paramètres SSM publics. |
 | | `AllowOnlyMicroInstances` | Deny de `ec2:RunInstances` pour tout type autre que `t3.micro` / `t2.micro`. |
 | `AtelierTags` | `atelier-ns` | Clé `atelier-ns`, valeurs `etu*` ; application sur instance, volume, compartiment, politique IAM, profil d'instance ; rapport des instances et compartiments sans balise. |
 
@@ -119,6 +119,7 @@ est donc un **plafond commun**, `Atelier-Plafond`, qui contient les droits de **
 flowchart LR
     P1["Atelier-IAM-Etudiant<br/>(politique du groupe IAM)"] --> M{{"labs/_lib/plafond.sh<br/>fusion des Allow"}}
     P2["Atelier-S3-Etudiant<br/>(politique du groupe S3)"] --> M
+    P3["Plafond-EC2, Plafond-VPC<br/>(versions courtes)"] --> M
     M --> PL["Atelier-Plafond<br/>limite de chaque étudiant<br/>et de ce qu'il crée"]
     G1["Groupe Atelier-IAM-Etudiants"] --> U["Étudiant etuNN"]
     G2["Groupe Atelier-S3-Etudiants"] --> U
@@ -130,7 +131,9 @@ flowchart LR
   ateliers se cumulent ; un étudiant qui n'est pas dans le groupe d'un atelier n'a pas ses droits, même si le plafond les contient.
 - **Le plafond est construit par `./atelier.sh preparer`** (à chaque lancement, nouvelle version) en fusionnant les politiques
   de tous les ateliers de `labs/` : seules les instructions `Allow` y entrent, celles qui ont les mêmes `Effect`, `Resource` et
-  `Condition` sont réunies (union des actions), les `Sid` restent uniques. Le gabarit `_template` n'y entre pas.
+  `Condition` sont réunies (union des actions). Pour tenir dans la limite, la fusion est ensuite **compactée** sans changer les
+  droits : ressources réunies quand actions et condition sont les mêmes, instructions et actions déjà couvertes retirées, `Sid`
+  supprimés, ID du compte et partition remplacés par `*` dans les ARN de `Resource`. Le gabarit `_template` n'y entre pas.
 - **Les `Deny` restent dans la politique de chaque atelier** (groupe) : placé dans le plafond, un `Deny` vaudrait pour tous les
   ateliers. Les `Allow` du plafond ne visent que l'espace `etuNN-*` (hors lectures), donc un utilisateur créé par un étudiant
   n'a pas besoin de ces `Deny` pour rester dans son espace.
@@ -181,5 +184,6 @@ dans ce dépôt pour l'instant ; l'organisation garde `RCPFullAWSAccess`, si le 
 | Tag policy | 10 000 caractères | oui |
 | Politique IAM gérée (dont le plafond commun, fusion de tous les ateliers) | 6 144 caractères sans les espaces | oui, après remplacement des placeholders |
 
-La politique `Atelier-IAM-Etudiant` fait environ 5,5 ko sur 6 144, et le plafond fusionné environ 5,0 ko : **peu de marge** pour y ajouter
-des instructions ou des ateliers (`make check` affiche les deux tailles).
+La politique `Atelier-EC2-Etudiant` fait environ 6,0 ko sur 6 144, `Atelier-IAM-Etudiant` 5,5 ko, et le plafond fusionné (IAM, S3,
+EC2, VPC) environ 5,8 ko : **très peu de marge** pour y ajouter des instructions ou un cinquième atelier (`make check` affiche les
+tailles).

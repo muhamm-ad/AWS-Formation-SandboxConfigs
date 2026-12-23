@@ -11,7 +11,7 @@ Ce guide s'adresse à l'**enseignant**. L'énoncé distribué aux étudiants est
 | **SCP** | pas de SCP propre : [`SandboxServices`](../../organization/scp/SandboxServices.json) autorise déjà `s3:`* |
 | **Politique étudiante** | [`iam_policies/Atelier-S3-Etudiant.json`](iam_policies/Atelier-S3-Etudiant.json) : droits du groupe ; elle entre aussi dans le plafond commun `Atelier-Plafond` (limite des autorisations) |
 | **Paramètres et scripts** | [`lab.sh`](lab.sh) (nom, Région, contrôle du blocage public) ; la logique est commune : [`atelier.sh`](../../atelier.sh) et [`labs/_lib/`](../_lib/preparer.sh) |
-| **Énoncé** | [`enonce/enonce.md`](enonce/enonce.md) (source de vérité) ; version d'origine (compte AWS personnel) : [`archive/Atelier_S3_original.odt`](archive/Atelier_S3_original.odt) |
+| **Énoncé** | [`enonce/enonce.md`](enonce/enonce.md) (source de vérité) ; version d'origine (compte AWS personnel) : [`archive/enonce-original.md`](archive/enonce-original.md), mise en page d'origine : [`archive/Atelier_S3_original.odt`](archive/Atelier_S3_original.odt) |
 
 ## Contenu du dossier
 
@@ -21,8 +21,10 @@ labs/s3/
 ├── iam_policies/Atelier-S3-Etudiant.json   politique des étudiants (placeholders ACCOUNT_ID et PROF_USER)
 ├── lab.sh                                  paramètres de l'atelier (nom, Région) + contrôle du blocage public du compte
 ├── enonce/enonce.md                        énoncé étudiant (Markdown, source de vérité)
-├── images/                                 schéma d'architecture (PNG + SVG source) et schéma du versioning
-└── archive/Atelier_S3_original.odt         énoncé d'origine (compte AWS personnel), pour référence
+├── images/                                 schéma d'architecture (PNG + SVG source) et schéma du versioning ; *-original.png : énoncé d'origine
+└── archive/                                énoncé d'origine (compte AWS personnel), pour référence
+    ├── enonce-original.md                  version Markdown
+    └── Atelier_S3_original.odt             mise en page d'origine
 ```
 
 L'atelier fonctionne **seul** ou **après l'atelier IAM** : les étudiants gardent leur espace, leur utilisateur et leur mot de passe.
@@ -113,7 +115,7 @@ flowchart TD
 
 ## Côté étudiant : ce que change le compte partagé
 
-L'énoncé [`enonce/enonce.md`](enonce/enonce.md) intègre déjà tous ces changements. Résumé par rapport à l'énoncé d'origine ([`archive/Atelier_S3_original.odt`](archive/Atelier_S3_original.odt), compte AWS personnel). L'étudiant remplace `etuNN` par son espace.
+L'énoncé [`enonce/enonce.md`](enonce/enonce.md) intègre déjà tous ces changements. Résumé par rapport à l'énoncé d'origine ([`archive/enonce-original.md`](archive/enonce-original.md), compte AWS personnel). L'étudiant remplace `etuNN` par son espace.
 
 | Partie | Changement |
 |---|---|

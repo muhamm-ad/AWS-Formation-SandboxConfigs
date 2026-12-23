@@ -126,6 +126,23 @@ aws iam get-group --group-name "$GROUP_NAME" >/dev/null 2>&1 \
   || aws iam create-group --group-name "$GROUP_NAME" >/dev/null
 aws iam attach-group-policy --group-name "$GROUP_NAME" --policy-arn "$POLICY_ARN"
 
+# verifier_vcpu <instances simultanées par étudiant> : compare le quota « On-Demand Standard » (en vCPU) au besoin de la
+# classe. Appelée par lab_preparer_ressources des ateliers qui lancent des instances ; avertit seulement.
+verifier_vcpu() {
+  local quota besoin=$(( ${#L_NOM[@]} * $1 * 2 ))   # t3.micro : 2 vCPU
+  quota="$(aws service-quotas get-service-quota --region "$REGION" --service-code ec2 --quota-code L-1216C47A \
+    --query Quota.Value --output text 2>/dev/null)" || quota=""
+  quota="${quota%.*}"
+  if [[ ! "$quota" =~ ^[0-9]+$ ]]; then
+    echo "Quota de vCPU illisible : vérifie-le dans Service Quotas (EC2, « Running On-Demand Standard instances »). Besoin : ${besoin} vCPU." >&2
+  elif [ "$quota" -lt "$besoin" ]; then
+    echo "ATTENTION : quota de vCPU insuffisant en ${REGION} : ${quota} pour ${besoin} nécessaires (${#L_NOM[@]} étudiant(s) × $1 instance(s) t3.micro)." >&2
+    echo "  Demande une augmentation dans Service Quotas avant la séance, ou fais passer la classe en plusieurs groupes." >&2
+  else
+    echo "Quota de vCPU en ${REGION} : ${quota} (besoin : ${besoin})."
+  fi
+}
+
 # 3. Réglages globaux (si REGLAGES_GLOBAUX=1) et ressources partagées propres à l'atelier (lab.sh)
 if [ "${REGLAGES_GLOBAUX:-0}" = "1" ]; then reglages_globaux; fi
 if declare -F lab_preparer_ressources >/dev/null; then lab_preparer_ressources; fi

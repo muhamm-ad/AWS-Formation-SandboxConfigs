@@ -1,0 +1,207 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LectureGenerale",
+      "Effect": "Allow",
+      "Action": ["iam:Get*", "iam:List*", "ec2:Describe*", "ec2:GetSecurityGroupsForVpc", "sts:GetCallerIdentity", "cloudshell:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AmiPubliques",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter", "ssm:GetParameters"],
+      "Resource": "arn:aws:ssm:*:*:parameter/aws/service/*"
+    },
+    {
+      "Sid": "Ec2LancerPetiteInstanceAParis",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-west-3:ACCOUNT_ID:instance/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:InstanceType": ["t3.micro", "t2.micro"],
+          "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}"
+        }
+      }
+    },
+    {
+      "Sid": "Ec2RessourcesDuLancement",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:eu-west-3::image/*",
+        "arn:aws:ec2:eu-west-3:ACCOUNT_ID:subnet/*",
+        "arn:aws:ec2:eu-west-3:ACCOUNT_ID:network-interface/*",
+        "arn:aws:ec2:eu-west-3:ACCOUNT_ID:security-group/*"
+      ]
+    },
+    {
+      "Sid": "Ec2InstantanesDesImages",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-west-3::snapshot/*"
+    },
+    {
+      "Sid": "Ec2MaPaireDeCles",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-west-3:ACCOUNT_ID:key-pair/*",
+      "Condition": { "StringEquals": { "aws:ResourceTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" } }
+    },
+    {
+      "Sid": "Ec2DisquesAuLancement",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:eu-west-3:ACCOUNT_ID:volume/*",
+      "Condition": {
+        "NumericLessThanEquals": { "ec2:VolumeSize": "30" },
+        "StringEquals": { "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" }
+      }
+    },
+    {
+      "Sid": "Ec2MesPetitsVolumes",
+      "Effect": "Allow",
+      "Action": "ec2:CreateVolume",
+      "Resource": "arn:aws:ec2:eu-west-3:ACCOUNT_ID:volume/*",
+      "Condition": {
+        "NumericLessThanEquals": { "ec2:VolumeSize": "30" },
+        "StringEquals": { "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" }
+      }
+    },
+    {
+      "Sid": "Ec2EtiquetterALaCreation",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:CreateAction": ["RunInstances", "CreateSecurityGroup", "CreateKeyPair", "CreateVolume", "CreateSnapshot", "CreateImage"]
+        }
+      }
+    },
+    {
+      "Sid": "Ec2ReglesDeMesGroupes",
+      "Effect": "Allow",
+      "Action": "ec2:ModifySecurityGroupRules",
+      "Resource": "arn:aws:ec2:eu-west-3:ACCOUNT_ID:security-group-rule/*"
+    },
+    {
+      "Sid": "Ec2RenommerMesRessources",
+      "Effect": "Allow",
+      "Action": ["ec2:CreateTags", "ec2:DeleteTags"],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": { "aws:ResourceTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" },
+        "ForAllValues:StringEquals": { "aws:TagKeys": ["Name"] }
+      }
+    },
+    {
+      "Sid": "Ec2CreerDansMonEspace",
+      "Effect": "Allow",
+      "Action": ["ec2:CreateSecurityGroup", "ec2:CreateKeyPair", "ec2:CreateSnapshot", "ec2:CreateImage"],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" } }
+    },
+    {
+      "Sid": "Ec2GroupeDeSecuriteDansLeVpcPartage",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:eu-west-3:ACCOUNT_ID:vpc/*",
+      "Condition": { "StringEquals": { "aws:ResourceTag/atelier-partage": "oui" } }
+    },
+    {
+      "Sid": "Ec2GererMesRessources",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:StartInstances", "ec2:StopInstances", "ec2:RebootInstances", "ec2:TerminateInstances",
+        "ec2:AuthorizeSecurityGroupIngress", "ec2:AuthorizeSecurityGroupEgress",
+        "ec2:RevokeSecurityGroupIngress", "ec2:RevokeSecurityGroupEgress",
+        "ec2:ModifySecurityGroupRules", "ec2:DeleteSecurityGroup",
+        "ec2:CreateVolume", "ec2:AttachVolume", "ec2:DetachVolume", "ec2:DeleteVolume",
+        "ec2:CreateSnapshot", "ec2:DeleteSnapshot", "ec2:CreateImage", "ec2:DeregisterImage", "ec2:DeleteKeyPair",
+        "ec2:AssociateIamInstanceProfile", "ec2:ReplaceIamInstanceProfileAssociation", "ec2:DisassociateIamInstanceProfile",
+        "ec2-instance-connect:SendSSHPublicKey"
+      ],
+      "Resource": "*",
+      "Condition": { "StringEquals": { "aws:ResourceTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" } }
+    },
+    {
+      "Sid": "CreerMonRoleAvecLimiteEtEtiquette",
+      "Effect": "Allow",
+      "Action": "iam:CreateRole",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::ACCOUNT_ID:policy/Atelier-Plafond",
+          "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}"
+        }
+      }
+    },
+    {
+      "Sid": "IamMonRolePourEc2",
+      "Effect": "Allow",
+      "Action": [
+        "iam:DeleteRole", "iam:AttachRolePolicy", "iam:DetachRolePolicy",
+        "iam:CreateInstanceProfile", "iam:DeleteInstanceProfile",
+        "iam:AddRoleToInstanceProfile", "iam:RemoveRoleFromInstanceProfile"
+      ],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:instance-profile/${aws:PrincipalTag/atelier-ns}-*"
+      ]
+    },
+    {
+      "Sid": "EtiquetteObligatoire",
+      "Effect": "Allow",
+      "Action": ["iam:TagRole", "iam:TagInstanceProfile"],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*",
+        "arn:aws:iam::ACCOUNT_ID:instance-profile/${aws:PrincipalTag/atelier-ns}-*"
+      ],
+      "Condition": {
+        "StringEquals": { "aws:RequestTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" },
+        "ForAllValues:StringEquals": { "aws:TagKeys": ["atelier-ns"] }
+      }
+    },
+    {
+      "Sid": "PasserMesRolesAEc2",
+      "Effect": "Allow",
+      "Action": "iam:PassRole",
+      "Resource": "arn:aws:iam::ACCOUNT_ID:role/${aws:PrincipalTag/atelier-ns}-*",
+      "Condition": { "StringEquals": { "iam:PassedToService": "ec2.amazonaws.com" } }
+    },
+    {
+      "Sid": "PasLesRessourcesDesAutresAuLancement",
+      "Effect": "Deny",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:*:*:subnet/*",
+        "arn:aws:ec2:*:*:security-group/*",
+        "arn:aws:ec2:*::image/*",
+        "arn:aws:ec2:*::snapshot/*"
+      ],
+      "Condition": {
+        "Null": { "aws:ResourceTag/atelier-ns": "false" },
+        "StringNotEquals": { "aws:ResourceTag/atelier-ns": "${aws:PrincipalTag/atelier-ns}" }
+      }
+    },
+    {
+      "Sid": "ProtegerLeProfEtLAtelier",
+      "Effect": "Deny",
+      "NotAction": ["iam:Get*", "iam:List*", "iam:Simulate*", "iam:GenerateServiceLastAccessedDetails"],
+      "Resource": [
+        "arn:aws:iam::ACCOUNT_ID:user/PROF_USER",
+        "arn:aws:iam::ACCOUNT_ID:role/OrganizationAccountAccessRole",
+        "arn:aws:iam::ACCOUNT_ID:policy/Atelier-*",
+        "arn:aws:iam::ACCOUNT_ID:group/Atelier-*"
+      ]
+    },
+    {
+      "Sid": "NePasSupprimerSonPropreCompte",
+      "Effect": "Deny",
+      "Action": ["iam:DeleteUser", "iam:DeleteLoginProfile"],
+      "Resource": "arn:aws:iam::ACCOUNT_ID:user/${aws:username}"
+    }
+  ]
+}

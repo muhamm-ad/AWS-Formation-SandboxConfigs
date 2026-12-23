@@ -7,6 +7,7 @@
       "Action": [
         "ec2:*",
         "ec2-instance-connect:*",
+        "logs:*",
         "s3:*",
         "ssm:GetParameter",
         "ssm:GetParameters"
